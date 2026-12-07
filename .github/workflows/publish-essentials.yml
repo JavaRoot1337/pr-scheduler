@@ -1,0 +1,41 @@
+name: Publish EssentialsX PR
+
+on:
+  schedule:
+    - cron: '0 9 9 12 *'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fork, push branch, and open PR
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+        run: |
+          set -euo pipefail
+          EXISTING=$(gh pr list -R EssentialsX/Essentials --head JavaRoot1337:fix/kit-leftover-stack-split --state all --json url --jq '.[0].url // empty')
+          if [ -n "$EXISTING" ]; then
+            echo "PR already exists: $EXISTING"
+            exit 0
+          fi
+
+          gh repo fork EssentialsX/Essentials --clone=false || true
+          sleep 5
+
+          git clone --branch 2.x --depth 1 https://github.com/EssentialsX/Essentials.git work-essentials
+          cd work-essentials
+          git config user.name "JavaRoot"
+          git config user.email "timvova2009@mail.ru"
+          git checkout -b fix/kit-leftover-stack-split
+          git am --ignore-date ../patches/essentials.patch
+          git remote add fork "https://x-access-token:${GH_TOKEN}@github.com/JavaRoot1337/Essentials.git"
+          git push -u fork fix/kit-leftover-stack-split
+
+          gh pr create -R EssentialsX/Essentials \
+            --head "JavaRoot1337:fix/kit-leftover-stack-split" \
+            --base 2.x \
+            --title "Split oversized kit leftover stacks when dropping items" \
+            --body-file ../pr-bodies/essentials.md

@@ -1,0 +1,41 @@
+name: Publish Grim PR
+
+on:
+  schedule:
+    - cron: '0 6 8 12 *'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fork, push branch, and open PR
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+        run: |
+          set -euo pipefail
+          EXISTING=$(gh pr list -R GrimAnticheat/Grim --head JavaRoot1337:fix/spectate-disconnect-state --state all --json url --jq '.[0].url // empty')
+          if [ -n "$EXISTING" ]; then
+            echo "PR already exists: $EXISTING"
+            exit 0
+          fi
+
+          gh repo fork GrimAnticheat/Grim --clone=false || true
+          sleep 5
+
+          git clone --branch 2.0 --depth 1 https://github.com/GrimAnticheat/Grim.git work-grim
+          cd work-grim
+          git config user.name "JavaRoot"
+          git config user.email "timvova2009@mail.ru"
+          git checkout -b fix/spectate-disconnect-state
+          git am --ignore-date ../patches/grim.patch
+          git remote add fork "https://x-access-token:${GH_TOKEN}@github.com/JavaRoot1337/Grim.git"
+          git push -u fork fix/spectate-disconnect-state
+
+          gh pr create -R GrimAnticheat/Grim \
+            --head "JavaRoot1337:fix/spectate-disconnect-state" \
+            --base 2.0 \
+            --title "Preserve spectate state across disconnects and restore on reconnect" \
+            --body-file ../pr-bodies/grim.md
