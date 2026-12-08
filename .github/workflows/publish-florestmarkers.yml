@@ -1,0 +1,50 @@
+name: Publish FlorestMarkers PR
+
+on:
+  schedule:
+    - cron: '40 13 9 12 *'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fork, push branch, and open PR
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+        run: |
+          set -euo pipefail
+          UPSTREAM="FlorestMCServer/FlorestMarkers"
+          REPO_NAME="FlorestMarkers"
+          BRANCH="fix/marker-storage-and-folia"
+
+          EXISTING=$(gh pr list -R "$UPSTREAM" --head "JavaRoot1337:$BRANCH" --state all --json url --jq '.[0].url // empty')
+          if [ -n "$EXISTING" ]; then
+            echo "PR already exists: $EXISTING"
+            exit 0
+          fi
+
+          gh repo fork "$UPSTREAM" --clone=false || true
+          for i in $(seq 1 10); do
+            if gh repo view "JavaRoot1337/$REPO_NAME" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 3
+          done
+
+          git clone --branch main --depth 1 "https://github.com/$UPSTREAM.git" work-repo
+          cd work-repo
+          git config user.name "JavaRoot"
+          git config user.email "timvova2009@mail.ru"
+          git checkout -b "$BRANCH"
+          git am --keep-cr --committer-date-is-author-date ../patches/florestmarkers.patch
+          git remote add fork "https://x-access-token:${GH_TOKEN}@github.com/JavaRoot1337/${REPO_NAME}.git"
+          git push -u fork "$BRANCH" --force-with-lease
+
+          gh pr create -R "$UPSTREAM" \
+            --head "JavaRoot1337:$BRANCH" \
+            --base main \
+            --title "Fix UUID marker storage, async saving, and Folia disable cleanup" \
+            --body-file ../pr-bodies/florestmarkers.md
