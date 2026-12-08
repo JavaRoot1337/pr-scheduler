@@ -1,0 +1,44 @@
+name: Publish WorldEdit PR
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'patches/worldedit.patch'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fork, push branch, and open PR
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+        run: |
+          set -euo pipefail
+          EXISTING=$(gh pr list -R EngineHub/WorldEdit --head JavaRoot1337:fix/future-progress-listener-daemon-timer --state all --json url --jq '.[0].url // empty')
+          if [ -n "$EXISTING" ]; then
+            echo "PR already exists: $EXISTING"
+            exit 0
+          fi
+
+          gh repo fork EngineHub/WorldEdit --clone=false || true
+          sleep 8
+
+          git clone --branch version/7.4.x --depth 1 https://github.com/EngineHub/WorldEdit.git work-worldedit
+          cd work-worldedit
+          git config user.name "JavaRoot"
+          git config user.email "timvova2009@mail.ru"
+          git checkout -b fix/future-progress-listener-daemon-timer
+          git am --ignore-date ../patches/worldedit.patch
+          git remote add fork "https://x-access-token:${GH_TOKEN}@github.com/JavaRoot1337/WorldEdit.git"
+          git push -u fork fix/future-progress-listener-daemon-timer --force-with-lease
+
+          gh pr create -R EngineHub/WorldEdit \
+            --head "JavaRoot1337:fix/future-progress-listener-daemon-timer" \
+            --base version/7.4.x \
+            --title "Make FutureProgressListener timer thread a daemon" \
+            --body-file ../pr-bodies/worldedit.md

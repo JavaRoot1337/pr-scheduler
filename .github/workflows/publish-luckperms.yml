@@ -1,0 +1,44 @@
+name: Publish LuckPerms PR
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'patches/luckperms.patch'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fork, push branch, and open PR
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+        run: |
+          set -euo pipefail
+          EXISTING=$(gh pr list -R LuckPerms/LuckPerms --head JavaRoot1337:feat/redis-pubsub-keepalive --state all --json url --jq '.[0].url // empty')
+          if [ -n "$EXISTING" ]; then
+            echo "PR already exists: $EXISTING"
+            exit 0
+          fi
+
+          gh repo fork LuckPerms/LuckPerms --clone=false || true
+          sleep 8
+
+          git clone --branch master --depth 1 https://github.com/LuckPerms/LuckPerms.git work-luckperms
+          cd work-luckperms
+          git config user.name "JavaRoot"
+          git config user.email "timvova2009@mail.ru"
+          git checkout -b feat/redis-pubsub-keepalive
+          git am --ignore-date ../patches/luckperms.patch
+          git remote add fork "https://x-access-token:${GH_TOKEN}@github.com/JavaRoot1337/LuckPerms.git"
+          git push -u fork feat/redis-pubsub-keepalive --force-with-lease
+
+          gh pr create -R LuckPerms/LuckPerms \
+            --head "JavaRoot1337:feat/redis-pubsub-keepalive" \
+            --base master \
+            --title "Add configurable keepalive heartbeat for Redis Pub/Sub" \
+            --body-file ../pr-bodies/luckperms.md

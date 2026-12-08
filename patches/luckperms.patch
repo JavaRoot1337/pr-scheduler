@@ -1,0 +1,312 @@
+From 911d1ce65df62ac230e5670d4b7771684eac23b2 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 16:36:39 +0300
+Subject: [PATCH] add configurable keepalive heartbeat for redis pubsub
+
+---
+ common/build.gradle                           |  1 +
+ .../luckperms/common/config/ConfigKeys.java   |  5 +
+ .../common/messaging/MessagingFactory.java    |  7 +-
+ .../messaging/redis/RedisMessenger.java       | 64 ++++++++++--
+ .../messaging/redis/RedisMessengerTest.java   | 98 +++++++++++++++++++
+ 5 files changed, 162 insertions(+), 13 deletions(-)
+ create mode 100644 common/src/test/java/me/lucko/luckperms/common/messaging/redis/RedisMessengerTest.java
+
+diff --git a/common/build.gradle b/common/build.gradle
+index edf2d3164..f644515ed 100644
+--- a/common/build.gradle
++++ b/common/build.gradle
+@@ -42,6 +42,7 @@ dependencies {
+     testImplementation 'org.spongepowered:configurate-hocon:3.7.3'
+     testImplementation 'me.lucko.configurate:configurate-toml:3.7'
+     testImplementation 'net.luckperms:rest-api-java-client:0.1'
++    testImplementation 'redis.clients:jedis:5.2.0'
+ 
+     api project(':api')
+ 
+diff --git a/common/src/main/java/me/lucko/luckperms/common/config/ConfigKeys.java b/common/src/main/java/me/lucko/luckperms/common/config/ConfigKeys.java
+index c7d1d9b77..a4df8d047 100644
+--- a/common/src/main/java/me/lucko/luckperms/common/config/ConfigKeys.java
++++ b/common/src/main/java/me/lucko/luckperms/common/config/ConfigKeys.java
+@@ -705,6 +705,11 @@ public final class ConfigKeys {
+      */
+     public static final ConfigKey<Boolean> REDIS_SSL = notReloadable(booleanKey("redis.ssl", false));
+ 
++    /**
++     * The interval in milliseconds at which to send PING keepalives on the redis pubsub connection, or 0 to disable
++     */
++    public static final ConfigKey<Integer> REDIS_KEEPALIVE_INTERVAL = notReloadable(key(c -> c.getInteger("redis.keepalive-interval", 0)));
++
+     /**
+      * If redis sentinel is enabled
+      */
+diff --git a/common/src/main/java/me/lucko/luckperms/common/messaging/MessagingFactory.java b/common/src/main/java/me/lucko/luckperms/common/messaging/MessagingFactory.java
+index 3b772f5a3..254f8ebc2 100644
+--- a/common/src/main/java/me/lucko/luckperms/common/messaging/MessagingFactory.java
++++ b/common/src/main/java/me/lucko/luckperms/common/messaging/MessagingFactory.java
+@@ -210,6 +210,7 @@ public class MessagingFactory<P extends LuckPermsPlugin> {
+                 username = null;
+             }
+             boolean ssl = config.get(ConfigKeys.REDIS_SSL);
++            int keepaliveInterval = config.get(ConfigKeys.REDIS_KEEPALIVE_INTERVAL);
+ 
+             boolean sentinelEnabled = config.get(ConfigKeys.REDIS_SENTINEL_ENABLED);
+             if (sentinelEnabled) {
+@@ -224,17 +225,17 @@ public class MessagingFactory<P extends LuckPermsPlugin> {
+                 if (sentinelPassword.isEmpty()) {
+                     sentinelPassword = null;
+                 }
+-                redis.init(masterName, sentinelAddresses, username, password, ssl, sentinelUsername, sentinelPassword);
++                redis.init(masterName, sentinelAddresses, username, password, ssl, sentinelUsername, sentinelPassword, keepaliveInterval);
+             } else if (!addresses.isEmpty()) {
+                 // redis cluster
+                 addresses = new ArrayList<>(addresses);
+                 if (address != null) {
+                     addresses.add(address);
+                 }
+-                redis.init(addresses, username, password, ssl);
++                redis.init(addresses, username, password, ssl, keepaliveInterval);
+             } else {
+                 // redis pool
+-                redis.init(address, username, password, ssl);
++                redis.init(address, username, password, ssl, keepaliveInterval);
+             }
+ 
+             return redis;
+diff --git a/common/src/main/java/me/lucko/luckperms/common/messaging/redis/RedisMessenger.java b/common/src/main/java/me/lucko/luckperms/common/messaging/redis/RedisMessenger.java
+index 20e1bb552..3bf1038d6 100644
+--- a/common/src/main/java/me/lucko/luckperms/common/messaging/redis/RedisMessenger.java
++++ b/common/src/main/java/me/lucko/luckperms/common/messaging/redis/RedisMessenger.java
+@@ -26,6 +26,7 @@
+ package me.lucko.luckperms.common.messaging.redis;
+ 
+ import me.lucko.luckperms.common.plugin.LuckPermsPlugin;
++import me.lucko.luckperms.common.plugin.scheduler.SchedulerTask;
+ import net.luckperms.api.messenger.IncomingMessageConsumer;
+ import net.luckperms.api.messenger.Messenger;
+ import net.luckperms.api.messenger.message.OutgoingMessage;
+@@ -42,6 +43,7 @@ import redis.clients.jedis.UnifiedJedis;
+ 
+ import java.util.List;
+ import java.util.Set;
++import java.util.concurrent.TimeUnit;
+ import java.util.stream.Collectors;
+ 
+ /**
+@@ -56,7 +58,8 @@ public class RedisMessenger implements Messenger {
+ 
+     private /* final */ UnifiedJedis jedis;
+     private /* final */ Subscription sub;
+-    private boolean closing = false;
++    private SchedulerTask keepaliveTask;
++    private volatile boolean closing = false;
+ 
+     public RedisMessenger(LuckPermsPlugin plugin, IncomingMessageConsumer consumer) {
+         this.plugin = plugin;
+@@ -64,34 +67,57 @@ public class RedisMessenger implements Messenger {
+     }
+ 
+     public void init(List<String> addresses, String username, String password, boolean ssl) {
++        this.init(addresses, username, password, ssl, 0);
++    }
++
++    public void init(List<String> addresses, String username, String password, boolean ssl, int keepaliveInterval) {
+         Set<HostAndPort> hosts = addresses.stream().map(RedisMessenger::parseAddress).collect(Collectors.toSet());
+-        this.init(new JedisCluster(hosts, jedisConfig(username, password, ssl)));
++        this.init(new JedisCluster(hosts, jedisConfig(username, password, ssl, keepaliveInterval)), keepaliveInterval);
+     }
+ 
+     public void init(String address, String username, String password, boolean ssl) {
+-        this.init(new JedisPooled(parseAddress(address), jedisConfig(username, password, ssl)));
++        this.init(address, username, password, ssl, 0);
++    }
++
++    public void init(String address, String username, String password, boolean ssl, int keepaliveInterval) {
++        this.init(new JedisPooled(parseAddress(address), jedisConfig(username, password, ssl, keepaliveInterval)), keepaliveInterval);
+     }
+ 
+     public void init(String masterName, List<String> sentinelAddresses, String username, String password, boolean ssl, String sentinelUsername, String sentinelPassword) {
++        this.init(masterName, sentinelAddresses, username, password, ssl, sentinelUsername, sentinelPassword, 0);
++    }
++
++    public void init(String masterName, List<String> sentinelAddresses, String username, String password, boolean ssl, String sentinelUsername, String sentinelPassword, int keepaliveInterval) {
+         Set<HostAndPort> sentinels = sentinelAddresses.stream()
+                 .map(addr -> parseAddress(addr, SENTINEL_DEFAULT_PORT))
+                 .collect(Collectors.toSet());
+-        this.init(new JedisSentineled(masterName, jedisConfig(username, password, ssl), sentinels, jedisConfig(sentinelUsername, sentinelPassword, ssl)));
++        this.init(new JedisSentineled(masterName, jedisConfig(username, password, ssl, keepaliveInterval), sentinels, jedisConfig(sentinelUsername, sentinelPassword, ssl, 0)), keepaliveInterval);
+     }
+ 
+-    private void init(UnifiedJedis jedis) {
++    void init(UnifiedJedis jedis, int keepaliveInterval) {
+         this.jedis = jedis;
+         this.sub = new Subscription(this);
+         this.plugin.getBootstrap().getScheduler().executeAsync(this.sub);
++        if (keepaliveInterval > 0) {
++            this.keepaliveTask = this.plugin.getBootstrap().getScheduler().asyncRepeating(
++                    this.sub::sendPing,
++                    keepaliveInterval,
++                    TimeUnit.MILLISECONDS
++            );
++        }
+     }
+ 
+-    private static JedisClientConfig jedisConfig(String username, String password, boolean ssl) {
+-        return DefaultJedisClientConfig.builder()
++    static JedisClientConfig jedisConfig(String username, String password, boolean ssl, int keepaliveInterval) {
++        DefaultJedisClientConfig.Builder builder = DefaultJedisClientConfig.builder()
+                 .user(username)
+                 .password(password)
+                 .ssl(ssl)
+-                .timeoutMillis(Protocol.DEFAULT_TIMEOUT)
+-                .build();
++                .timeoutMillis(Protocol.DEFAULT_TIMEOUT);
++        if (keepaliveInterval > 0) {
++            long blockingTimeout = (long) keepaliveInterval + Protocol.DEFAULT_TIMEOUT;
++            builder.blockingSocketTimeoutMillis((int) Math.min(blockingTimeout, Integer.MAX_VALUE));
++        }
++        return builder.build();
+     }
+ 
+     private static HostAndPort parseAddress(String address) {
+@@ -115,7 +141,12 @@ public class RedisMessenger implements Messenger {
+     @Override
+     public void close() {
+         this.closing = true;
+-        this.sub.unsubscribe();
++        if (this.keepaliveTask != null) {
++            this.keepaliveTask.cancel();
++        }
++        if (this.sub.isSubscribed()) {
++            this.sub.unsubscribe();
++        }
+         this.jedis.close();
+     }
+ 
+@@ -168,6 +199,19 @@ public class RedisMessenger implements Messenger {
+             this.messenger.consumer.consumeIncomingMessageAsString(msg);
+         }
+ 
++        void sendPing() {
++            if (this.messenger.closing || !isSubscribed()) {
++                return;
++            }
++            try {
++                ping();
++            } catch (Exception e) {
++                if (!this.messenger.closing) {
++                    this.messenger.plugin.getLogger().warn("Failed to send Redis pubsub keepalive ping", e);
++                }
++            }
++        }
++
+         private boolean isRedisAlive() {
+             UnifiedJedis jedis = this.messenger.jedis;
+ 
+diff --git a/common/src/test/java/me/lucko/luckperms/common/messaging/redis/RedisMessengerTest.java b/common/src/test/java/me/lucko/luckperms/common/messaging/redis/RedisMessengerTest.java
+new file mode 100644
+index 000000000..081a03920
+--- /dev/null
++++ b/common/src/test/java/me/lucko/luckperms/common/messaging/redis/RedisMessengerTest.java
+@@ -0,0 +1,98 @@
++/*
++ * This file is part of LuckPerms, licensed under the MIT License.
++ *
++ *  Copyright (c) lucko (Luck) <luck@lucko.me>
++ *  Copyright (c) contributors
++ *
++ *  Permission is hereby granted, free of charge, to any person obtaining a copy
++ *  of this software and associated documentation files (the "Software"), to deal
++ *  in the Software without restriction, including without limitation the rights
++ *  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ *  copies of the Software, and to permit persons to whom the Software is
++ *  furnished to do so, subject to the following conditions:
++ *
++ *  The above copyright notice and this permission notice shall be included in all
++ *  copies or substantial portions of the Software.
++ *
++ *  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ *  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ *  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ *  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ *  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ *  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++ *  SOFTWARE.
++ */
++
++package me.lucko.luckperms.common.messaging.redis;
++
++import me.lucko.luckperms.common.plugin.LuckPermsPlugin;
++import me.lucko.luckperms.common.plugin.bootstrap.LuckPermsBootstrap;
++import me.lucko.luckperms.common.plugin.scheduler.SchedulerAdapter;
++import me.lucko.luckperms.common.plugin.scheduler.SchedulerTask;
++import net.luckperms.api.messenger.IncomingMessageConsumer;
++import org.junit.jupiter.api.Test;
++import redis.clients.jedis.JedisClientConfig;
++import redis.clients.jedis.Protocol;
++import redis.clients.jedis.UnifiedJedis;
++
++import java.util.concurrent.TimeUnit;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.eq;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.when;
++
++public class RedisMessengerTest {
++
++    @Test
++    public void testJedisConfigBlockingSocketTimeout() {
++        JedisClientConfig disabled = RedisMessenger.jedisConfig(null, null, false, 0);
++        assertEquals(0, disabled.getBlockingSocketTimeoutMillis());
++
++        JedisClientConfig enabled = RedisMessenger.jedisConfig(null, null, false, 60_000);
++        assertEquals(60_000 + Protocol.DEFAULT_TIMEOUT, enabled.getBlockingSocketTimeoutMillis());
++
++        JedisClientConfig clamped = RedisMessenger.jedisConfig(null, null, false, Integer.MAX_VALUE);
++        assertEquals(Integer.MAX_VALUE, clamped.getBlockingSocketTimeoutMillis());
++    }
++
++    @Test
++    public void testKeepaliveDisabledDoesNotScheduleTask() {
++        LuckPermsPlugin plugin = mock(LuckPermsPlugin.class);
++        LuckPermsBootstrap bootstrap = mock(LuckPermsBootstrap.class);
++        SchedulerAdapter scheduler = mock(SchedulerAdapter.class);
++        when(plugin.getBootstrap()).thenReturn(bootstrap);
++        when(bootstrap.getScheduler()).thenReturn(scheduler);
++
++        RedisMessenger messenger = new RedisMessenger(plugin, mock(IncomingMessageConsumer.class));
++        messenger.init(mock(UnifiedJedis.class), 0);
++
++        verify(scheduler).executeAsync(any());
++        verify(scheduler, never()).asyncRepeating(any(), eq(0L), any());
++    }
++
++    @Test
++    public void testKeepaliveEnabledSchedulesAndCancelsOnClose() {
++        LuckPermsPlugin plugin = mock(LuckPermsPlugin.class);
++        LuckPermsBootstrap bootstrap = mock(LuckPermsBootstrap.class);
++        SchedulerAdapter scheduler = mock(SchedulerAdapter.class);
++        SchedulerTask task = mock(SchedulerTask.class);
++        when(plugin.getBootstrap()).thenReturn(bootstrap);
++        when(bootstrap.getScheduler()).thenReturn(scheduler);
++        when(scheduler.asyncRepeating(any(), eq(60_000L), eq(TimeUnit.MILLISECONDS))).thenReturn(task);
++
++        UnifiedJedis jedis = mock(UnifiedJedis.class);
++        RedisMessenger messenger = new RedisMessenger(plugin, mock(IncomingMessageConsumer.class));
++        messenger.init(jedis, 60_000);
++
++        verify(scheduler).asyncRepeating(any(), eq(60_000L), eq(TimeUnit.MILLISECONDS));
++
++        messenger.close();
++
++        verify(task).cancel();
++        verify(jedis).close();
++    }
++}
+-- 
+2.56.1.windows.1
+

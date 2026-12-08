@@ -1,0 +1,44 @@
+name: Publish PacketEvents PR
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'patches/packetevents.patch'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fork, push branch, and open PR
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+        run: |
+          set -euo pipefail
+          EXISTING=$(gh pr list -R retrooper/packetevents --head JavaRoot1337:fix/patchable-component-map-registries --state all --json url --jq '.[0].url // empty')
+          if [ -n "$EXISTING" ]; then
+            echo "PR already exists: $EXISTING"
+            exit 0
+          fi
+
+          gh repo fork retrooper/packetevents --clone=false || true
+          sleep 8
+
+          git clone --branch 2.0 --depth 1 https://github.com/retrooper/packetevents.git work-packetevents
+          cd work-packetevents
+          git config user.name "JavaRoot"
+          git config user.email "timvova2009@mail.ru"
+          git checkout -b fix/patchable-component-map-registries
+          git am --ignore-date ../patches/packetevents.patch
+          git remote add fork "https://x-access-token:${GH_TOKEN}@github.com/JavaRoot1337/packetevents.git"
+          git push -u fork fix/patchable-component-map-registries --force-with-lease
+
+          gh pr create -R retrooper/packetevents \
+            --head "JavaRoot1337:fix/patchable-component-map-registries" \
+            --base 2.0 \
+            --title "Preserve registry holder in PatchableComponentMap" \
+            --body-file ../pr-bodies/packetevents.md
