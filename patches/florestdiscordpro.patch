@@ -1,0 +1,3469 @@
+From eb4f8f94a9fd5759a4cca77fef7508a0d494d619 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:30:04 +0300
+Subject: [PATCH 01/18] add folia and paper scheduler helper
+
+---
+ .../florestdev/florestDiscordPro/Sched.java   | 194 ++++++++++++++++++
+ 1 file changed, 194 insertions(+)
+ create mode 100644 src/main/java/ru/florestdev/florestDiscordPro/Sched.java
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/Sched.java b/src/main/java/ru/florestdev/florestDiscordPro/Sched.java
+new file mode 100644
+index 0000000..51ef51f
+--- /dev/null
++++ b/src/main/java/ru/florestdev/florestDiscordPro/Sched.java
+@@ -0,0 +1,194 @@
++package ru.florestdev.florestDiscordPro;
++
++import io.papermc.lib.PaperLib;
++import org.bukkit.Bukkit;
++import org.bukkit.Location;
++import org.bukkit.entity.Entity;
++import org.bukkit.plugin.Plugin;
++
++import java.lang.reflect.Method;
++import java.util.concurrent.TimeUnit;
++import java.util.concurrent.atomic.AtomicBoolean;
++import java.util.function.Consumer;
++
++public final class Sched {
++
++    private static final boolean PAPER_SCHEDULERS;
++    private static final Method GET_GLOBAL_SCHED;
++    private static final Method GET_ASYNC_SCHED;
++    private static final Method GET_ENTITY_SCHED;
++
++    static {
++        Method global = null;
++        Method async = null;
++        Method entity = null;
++        try {
++            global = Bukkit.class.getMethod("getGlobalRegionScheduler");
++            async = Bukkit.class.getMethod("getAsyncScheduler");
++            entity = Entity.class.getMethod("getScheduler");
++        } catch (NoSuchMethodException ignored) {
++        }
++        PAPER_SCHEDULERS = global != null && async != null && entity != null;
++        GET_GLOBAL_SCHED = global;
++        GET_ASYNC_SCHED = async;
++        GET_ENTITY_SCHED = entity;
++    }
++
++    private Sched() {
++    }
++
++    public static void runGlobal(Plugin plug, Runnable task) {
++        if (PAPER_SCHEDULERS) {
++            try {
++                Object sched = GET_GLOBAL_SCHED.invoke(null);
++                Method exec = sched.getClass().getMethod("execute", Plugin.class, Runnable.class);
++                exec.invoke(sched, plug, task);
++                return;
++            } catch (ReflectiveOperationException ignored) {
++            }
++        }
++        invokeLegacyRunTask("runTask", plug, task);
++    }
++
++    public static Runnable runGlobalTimer(Plugin plug, Runnable task, long delayTicks, long periodTicks) {
++        if (PAPER_SCHEDULERS) {
++            try {
++                Object sched = GET_GLOBAL_SCHED.invoke(null);
++                Method rate = sched.getClass().getMethod("runAtFixedRate", Plugin.class, Consumer.class, long.class, long.class);
++                Object scheduled = rate.invoke(sched, plug, (Consumer<Object>) t -> task.run(),
++                        Math.max(1L, delayTicks), Math.max(1L, periodTicks));
++                return () -> cancelScheduled(scheduled);
++            } catch (ReflectiveOperationException ignored) {
++            }
++        }
++        Object bukkitTask = invokeLegacyTimer("runTaskTimer", plug, task, delayTicks, periodTicks);
++        return () -> cancelBukkitTask(bukkitTask);
++    }
++
++    public static void runAsync(Plugin plug, Runnable task) {
++        if (PAPER_SCHEDULERS) {
++            try {
++                Object sched = GET_ASYNC_SCHED.invoke(null);
++                Method runNow = sched.getClass().getMethod("runNow", Plugin.class, Consumer.class);
++                runNow.invoke(sched, plug, (Consumer<Object>) t -> task.run());
++                return;
++            } catch (ReflectiveOperationException ignored) {
++            }
++        }
++        invokeLegacyRunTask("runTaskAsynchronously", plug, task);
++    }
++
++    public static void runAsyncLater(Plugin plug, Runnable task, long delayTicks) {
++        if (PAPER_SCHEDULERS) {
++            try {
++                Object sched = GET_ASYNC_SCHED.invoke(null);
++                Method runDelayed = sched.getClass().getMethod("runDelayed", Plugin.class, Consumer.class, long.class, TimeUnit.class);
++                runDelayed.invoke(sched, plug, (Consumer<Object>) t -> task.run(), delayTicks * 50L, TimeUnit.MILLISECONDS);
++                return;
++            } catch (ReflectiveOperationException ignored) {
++            }
++        }
++        invokeLegacyLater("runTaskLaterAsynchronously", plug, task, delayTicks);
++    }
++
++    public static void runAtEntity(Plugin plug, Entity entity, Runnable task) {
++        if (PAPER_SCHEDULERS) {
++            try {
++                Object sched = GET_ENTITY_SCHED.invoke(entity);
++                Method exec = sched.getClass().getMethod("execute", Plugin.class, Runnable.class, Runnable.class, long.class);
++                exec.invoke(sched, plug, task, null, 1L);
++                return;
++            } catch (ReflectiveOperationException ignored) {
++            }
++        }
++        invokeLegacyRunTask("runTask", plug, task);
++    }
++
++    public static Runnable runEntityTimer(Plugin plug, Entity entity, Consumer<Runnable> task, long delayTicks, long periodTicks) {
++        AtomicBoolean cancelled = new AtomicBoolean(false);
++        Runnable[] cancelRef = new Runnable[1];
++        Runnable cancelHandle = () -> {
++            if (cancelled.compareAndSet(false, true) && cancelRef[0] != null) {
++                cancelRef[0].run();
++            }
++        };
++
++        if (PAPER_SCHEDULERS) {
++            try {
++                Object sched = GET_ENTITY_SCHED.invoke(entity);
++                Method rate = sched.getClass().getMethod("runAtFixedRate", Plugin.class, Consumer.class, Runnable.class, long.class, long.class);
++                Object scheduled = rate.invoke(sched, plug, (Consumer<Object>) t -> {
++                    if (cancelled.get()) {
++                        cancelScheduled(t);
++                        return;
++                    }
++                    task.accept(() -> {
++                        cancelled.set(true);
++                        cancelScheduled(t);
++                    });
++                }, null, Math.max(1L, delayTicks), Math.max(1L, periodTicks));
++                cancelRef[0] = () -> cancelScheduled(scheduled);
++                return cancelHandle;
++            } catch (ReflectiveOperationException ignored) {
++            }
++        }
++
++        Object bukkitTask = invokeLegacyTimer("runTaskTimer", plug, () -> {
++            if (!cancelled.get()) {
++                task.accept(cancelHandle);
++            }
++        }, delayTicks, periodTicks);
++        cancelRef[0] = () -> cancelBukkitTask(bukkitTask);
++        return cancelHandle;
++    }
++
++    public static void teleport(Entity entity, Location loc) {
++        PaperLib.teleportAsync(entity, loc);
++    }
++
++    private static void cancelScheduled(Object scheduledTask) {
++        if (scheduledTask == null) return;
++        try {
++            scheduledTask.getClass().getMethod("cancel").invoke(scheduledTask);
++        } catch (ReflectiveOperationException ignored) {
++        }
++    }
++
++    private static void cancelBukkitTask(Object bukkitTask) {
++        if (bukkitTask == null) return;
++        try {
++            bukkitTask.getClass().getMethod("cancel").invoke(bukkitTask);
++        } catch (ReflectiveOperationException ignored) {
++        }
++    }
++
++    private static void invokeLegacyRunTask(String methodName, Plugin plug, Runnable task) {
++        try {
++            Object sched = Bukkit.class.getMethod("getScheduler").invoke(null);
++            sched.getClass().getMethod(methodName, Plugin.class, Runnable.class).invoke(sched, plug, task);
++        } catch (ReflectiveOperationException ignored) {
++        }
++    }
++
++    private static void invokeLegacyLater(String methodName, Plugin plug, Runnable task, long delayTicks) {
++        try {
++            Object sched = Bukkit.class.getMethod("getScheduler").invoke(null);
++            sched.getClass().getMethod(methodName, Plugin.class, Runnable.class, long.class).invoke(sched, plug, task, delayTicks);
++        } catch (ReflectiveOperationException ignored) {
++        }
++    }
++
++    private static Object invokeLegacyTimer(String methodName, Plugin plug, Runnable task, long delayTicks, long periodTicks) {
++        try {
++            Object sched = Bukkit.class.getMethod("getScheduler").invoke(null);
++            return sched.getClass().getMethod(methodName, Plugin.class, Runnable.class, long.class, long.class)
++                    .invoke(sched, plug, task, delayTicks, periodTicks);
++        } catch (ReflectiveOperationException ignored) {
++            return null;
++        }
++    }
++
++    public static boolean isPaperSchedulers() {
++        return PAPER_SCHEDULERS;
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From b0fc64f36d1146af8dac26fe3581bac8f92a9e04 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:30:21 +0300
+Subject: [PATCH 02/18] reuse http client and disable discord mentions
+
+---
+ .../florestdev/florestDiscordPro/Methods.java | 168 +++++++++---------
+ 1 file changed, 81 insertions(+), 87 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/Methods.java b/src/main/java/ru/florestdev/florestDiscordPro/Methods.java
+index 0c5404c..6a0477f 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/Methods.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/Methods.java
+@@ -1,108 +1,91 @@
+ package ru.florestdev.florestDiscordPro;
+ 
++import com.google.gson.JsonArray;
+ import com.google.gson.JsonObject;
+ import net.dv8tion.jda.api.entities.Activity;
+ import net.dv8tion.jda.api.entities.User;
+ import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+-import net.dv8tion.jda.api.entities.channel.concrete.PrivateChannel;
+ import net.dv8tion.jda.api.interactions.components.buttons.Button;
+ import net.skinsrestorer.api.SkinsRestorerProvider;
+ import org.bukkit.Bukkit;
+-import org.jetbrains.annotations.Unmodifiable;
+ 
+ import java.net.URI;
+ import java.net.http.HttpClient;
+ import java.net.http.HttpRequest;
+ import java.net.http.HttpResponse;
+-import java.util.List;
++import java.util.Collections;
+ import java.util.concurrent.TimeUnit;
++import java.util.logging.Level;
++import java.util.regex.Pattern;
+ 
+ public class Methods {
+ 
++    private static final Pattern DISCORD_ID_PATTERN = Pattern.compile("^\\d{17,20}$");
++
+     private final FlorestDiscordPro plugin;
++    private final HttpClient httpClient = HttpClient.newHttpClient();
+ 
+     public Methods(FlorestDiscordPro plugin) {
+         this.plugin = plugin;
+     }
+ 
+-    public void sendDiscordMessageUser(String usernameOrId, String message) {
+-        if (message == null || message.isEmpty()) return;
+-        if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
++    public static boolean isValidDiscordId(String value) {
++        return value != null && DISCORD_ID_PATTERN.matcher(value.trim()).matches();
++    }
+ 
+-        // Сначала пробуем как ID
+-        try {
+-            User user = plugin.getDiscordManager().getJda().retrieveUserById(usernameOrId).complete();
+-            if (user != null) {
+-                user.openPrivateChannel()
+-                        .flatMap(channel -> channel.sendMessage(message))
+-                        .queue(success -> {}, error -> plugin.getLogger().warning("DM error: " + error.getMessage()));
+-                return;
+-            }
+-        } catch (Exception ignored) {}
+-
+-        // Fallback по имени
+-        @Unmodifiable List<User> users = plugin.getDiscordManager().getJda().getUsersByName(usernameOrId, false);
+-        if (!users.isEmpty()) {
+-            User user = users.get(0);
+-            user.openPrivateChannel()
+-                    .flatMap(channel -> channel.sendMessage(message))
+-                    .queue(success -> {}, error -> plugin.getLogger().warning("DM error: " + error.getMessage()));
+-        }
++    public void close() {
++        httpClient.close();
+     }
+ 
+-    /**
+-     * Отправка ЛС с кнопками (для 2FA)
+-     */
+-    public void sendDiscordMessageWithButtons(String usernameOrId, String message, Button... buttons) {
+-        if (message == null || message.isEmpty()) return;
++    public void sendDiscordMessageUser(String discordUserId, String message) {
++        if (message == null || message.isEmpty() || !isValidDiscordId(discordUserId)) return;
+         if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
+ 
+-        try {
+-            User user = null;
+-            try {
+-                user = plugin.getDiscordManager().getJda().retrieveUserById(usernameOrId).complete();
+-            } catch (Exception ignored) {}
+-
+-            if (user == null) {
+-                List<User> users = plugin.getDiscordManager().getJda().getUsersByName(usernameOrId, false);
+-                if (!users.isEmpty()) user = users.get(0);
+-            }
++        plugin.getDiscordManager().getJda().retrieveUserById(discordUserId.trim()).queue(
++                user -> user.openPrivateChannel()
++                        .flatMap(channel -> channel.sendMessage(message).setAllowedMentions(Collections.emptyList()))
++                        .queue(success -> {}, error -> plugin.getLogger().warning("Ошибка отправки ЛС: " + error.getMessage())),
++                error -> plugin.getLogger().warning("Пользователь Discord не найден: " + discordUserId)
++        );
++    }
+ 
+-            if (user == null) {
+-                plugin.getLogger().warning("Не удалось найти пользователя Discord: " + usernameOrId);
+-                return;
+-            }
++    public void sendDiscordMessageWithButtons(String discordUserId, String message, Button... buttons) {
++        if (message == null || message.isEmpty() || !isValidDiscordId(discordUserId)) return;
++        if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
+ 
+-            User finalUser = user;
+-            user.openPrivateChannel().queue(channel -> {
+-                channel.sendMessage(message)
+-                        .setActionRow(buttons)
+-                        .queue(
+-                                success -> plugin.getLogger().info("2FA сообщение с кнопками отправлено " + finalUser.getName()),
+-                                error -> plugin.getLogger().warning("Ошибка отправки 2FA кнопок: " + error.getMessage())
+-                        );
+-            });
+-        } catch (Exception e) {
+-            plugin.getLogger().severe("Ошибка sendDiscordMessageWithButtons: " + e.getMessage());
+-        }
++        plugin.getDiscordManager().getJda().retrieveUserById(discordUserId.trim()).queue(
++                user -> user.openPrivateChannel().queue(
++                        channel -> channel.sendMessage(message)
++                                .setAllowedMentions(Collections.emptyList())
++                                .setActionRow(buttons)
++                                .queue(
++                                        success -> plugin.getLogger().info("2FA сообщение с кнопками отправлено " + user.getId()),
++                                        error -> plugin.getLogger().warning("Ошибка отправки 2FA кнопок: " + error.getMessage())
++                                ),
++                        error -> plugin.getLogger().warning("Не удалось открыть ЛС: " + error.getMessage())
++                ),
++                error -> plugin.getLogger().warning("Не удалось найти пользователя Discord: " + discordUserId)
++        );
+     }
+ 
+     public void sendDiscordMessage(String channelId, String message) {
+-        if (message == null || message.isEmpty()) return;
++        if (message == null || message.isEmpty() || channelId == null || channelId.isEmpty()) return;
+         if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
+ 
+         try {
+             TextChannel channel = plugin.getDiscordManager().getJda().getTextChannelById(channelId);
+             if (channel != null) {
+-                channel.sendMessage(message).queue(
+-                        success -> {},
+-                        error -> plugin.getLogger().warning("Не удалось отправить сообщение в Discord: " + error.getMessage())
+-                );
++                channel.sendMessage(message)
++                        .setAllowedMentions(Collections.emptyList())
++                        .queue(
++                                success -> {},
++                                error -> plugin.getLogger().warning("Не удалось отправить сообщение в Discord: " + error.getMessage())
++                        );
+             } else {
+                 plugin.getLogger().warning("Канал с ID " + channelId + " не найден!");
+             }
+         } catch (Exception e) {
+-            plugin.getLogger().severe("Ошибка при отправке сообщения: " + e.getMessage());
++            plugin.getLogger().log(Level.SEVERE, "Ошибка при отправке сообщения", e);
+         }
+     }
+ 
+@@ -117,64 +100,74 @@ public class Methods {
+     }
+ 
+     public void banDiscordUser(String userId, String reason) {
++        if (!isValidDiscordId(userId)) return;
+         if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
+ 
+         String channelId = plugin.getConfig().getString("discord_channel_id");
+-        TextChannel channel = plugin.getDiscordManager().getJda().getTextChannelById(channelId);
++        TextChannel channel = channelId != null ? plugin.getDiscordManager().getJda().getTextChannelById(channelId) : null;
+ 
+         if (channel != null) {
+-            channel.getGuild().ban(net.dv8tion.jda.api.entities.User.fromId(userId), 0, TimeUnit.DAYS)
++            channel.getGuild().ban(User.fromId(userId.trim()), 0, TimeUnit.DAYS)
+                     .reason(reason)
+                     .queue(
+                             success -> plugin.getLogger().info("Пользователь " + userId + " забанен в Discord."),
+-                            error -> plugin.getLogger().warning("Не удалось забанить")
++                            error -> plugin.getLogger().warning("Не удалось забанить: " + error.getMessage())
+                     );
+         }
+     }
+ 
+     public void sendWebhookMessage(String playerName, String message) {
+-        String channelId = plugin.getConfig().getString("discord_channel_id");
+-        var jda = plugin.getDiscordManager().getJda();
+-        var channel = jda.getTextChannelById(channelId);
+-        if (channel == null) return;
+-
++        if (message == null || message.isEmpty()) return;
+         String webhookUrl = plugin.getConfig().getString("webhook_url");
+-        String skinName = playerName;
++        if (webhookUrl == null || !webhookUrl.startsWith("https://")) return;
+ 
++        String skinName = playerName;
+         try {
+             if (Bukkit.getPluginManager().isPluginEnabled("SkinsRestorer")) {
+                 var skinsRestorer = SkinsRestorerProvider.get();
+-                var skinStorage = skinsRestorer.getSkinStorage();
+-                var skin = skinStorage.findSkinData(playerName);
++                var skin = skinsRestorer.getSkinStorage().findSkinData(playerName);
+                 if (skin.isPresent()) {
+                     skinName = skin.get().getIdentifier().toString();
+                 }
+             }
+-        } catch (Exception ignored) {}
++        } catch (Exception ignored) {
++        }
++
++        JsonObject allowedMentions = new JsonObject();
++        allowedMentions.add("parse", new JsonArray());
+ 
+         JsonObject json = new JsonObject();
+         json.addProperty("content", message);
+         json.addProperty("username", playerName);
+         json.addProperty("avatar_url", "https://minotar.net/helm/" + skinName + "/100.png");
++        json.add("allowed_mentions", allowedMentions);
+ 
+-        HttpClient client = HttpClient.newHttpClient();
+-        HttpRequest request = HttpRequest.newBuilder()
+-                .uri(URI.create(webhookUrl))
+-                .header("Content-Type", "application/json")
+-                .POST(HttpRequest.BodyPublishers.ofString(json.toString()))
+-                .build();
+-
+-        client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
++        try {
++            HttpRequest request = HttpRequest.newBuilder()
++                    .uri(URI.create(webhookUrl))
++                    .header("Content-Type", "application/json")
++                    .POST(HttpRequest.BodyPublishers.ofString(json.toString()))
++                    .build();
++
++            httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
++                    .exceptionally(ex -> {
++                        plugin.getLogger().warning("Ошибка отправки webhook: " + ex.getMessage());
++                        return null;
++                    });
++        } catch (IllegalArgumentException ex) {
++            plugin.getLogger().warning("Некорректный webhook_url: " + ex.getMessage());
++        }
+     }
+ 
+     public void unbanDiscordUser(String userId) {
++        if (!isValidDiscordId(userId)) return;
+         if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
+ 
+         String channelId = plugin.getConfig().getString("discord_channel_id");
+-        TextChannel channel = plugin.getDiscordManager().getJda().getTextChannelById(channelId);
++        TextChannel channel = channelId != null ? plugin.getDiscordManager().getJda().getTextChannelById(channelId) : null;
+ 
+         if (channel != null) {
+-            channel.getGuild().unban(net.dv8tion.jda.api.entities.User.fromId(userId)).queue(
++            channel.getGuild().unban(User.fromId(userId.trim())).queue(
+                     success -> plugin.getLogger().info("Пользователь " + userId + " разбанен."),
+                     error -> plugin.getLogger().warning("Не удалось разбанить: " + error.getMessage())
+             );
+@@ -182,13 +175,14 @@ public class Methods {
+     }
+ 
+     public void muteDiscordUser(String userId, int minutes) {
++        if (!isValidDiscordId(userId)) return;
+         if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
+ 
+         String channelId = plugin.getConfig().getString("discord_channel_id");
+-        TextChannel channel = plugin.getDiscordManager().getJda().getTextChannelById(channelId);
++        TextChannel channel = channelId != null ? plugin.getDiscordManager().getJda().getTextChannelById(channelId) : null;
+ 
+         if (channel != null) {
+-            channel.getGuild().timeoutFor(net.dv8tion.jda.api.entities.User.fromId(userId), java.time.Duration.ofMinutes(minutes)).queue();
++            channel.getGuild().timeoutFor(User.fromId(userId.trim()), java.time.Duration.ofMinutes(minutes)).queue();
+         }
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 10719c779a13d3b8cd9c96d2bd0460c772776203 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:30:27 +0300
+Subject: [PATCH 03/18] secure default command and stats config
+
+---
+ src/main/resources/config.yml | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/src/main/resources/config.yml b/src/main/resources/config.yml
+index 2ac1cf0..533b5c1 100644
+--- a/src/main/resources/config.yml
++++ b/src/main/resources/config.yml
+@@ -31,19 +31,19 @@ no-players: "Nobody is online"
+ 
+ # ====================== Команды из Discord ======================
+ commands:
+-  enabled: true
+-  require_role: false
++  enabled: false
++  require_role: true
+   admin_role_id: "000000000000000000"
+   no_permission: "{user}, у тебя нет прав для управления сервером."
+   command_sent: "{user}, команда отправлена в консоль!"
+   command_banned: "{user}, эта команда запрещена."
++  whitelist: []
+   blacklist:
+     - "/stop"
+     - "/op"
+     - "/deop"
+     - "/whitelist"
+-  plus_admin:                     # Discord User ID людей, у которых всегда есть права
+-    - "000000000000000000"
++  plus_admin: []
+ 
+ # ====================== Join / Leave ======================
+ join_leave:
+@@ -59,6 +59,7 @@ command_tracking:
+     - "all"
+   blacklist:
+     - "/login"
++    - "/register"
+     - "/reg"
+     - "/l"
+     - "/msg"
+@@ -121,7 +122,6 @@ stats_format: |
+   💀 Смертей: **{deaths}**
+   💰 Деньги: **{money}**
+   🕐 Общее время: **{total_time}**
+-  🌐 Последний IP: `{last_ip}`
+ stats_player_not_found: "❌ Игрок `{player}` не найден в базе 2FA."
+ stats_not_linked: "❌ Игрок `{player}` не привязал Discord. Статистика недоступна."
+ 
+-- 
+2.56.1.windows.1
+
+
+From 5b0e55cfe451307b913fda7b9b0e0496216de16d Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:30:46 +0300
+Subject: [PATCH 04/18] support uuid lookup and case-insensitive 2fa queries
+
+---
+ .../florestDiscordPro/TwoFactorDatabase.java  | 247 +++++++++++++-----
+ 1 file changed, 177 insertions(+), 70 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorDatabase.java b/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorDatabase.java
+index 5ed0959..9a6b020 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorDatabase.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorDatabase.java
+@@ -5,9 +5,13 @@ import com.zaxxer.hikari.HikariDataSource;
+ 
+ import java.io.File;
+ import java.sql.*;
++import java.util.UUID;
++import java.util.logging.Level;
+ 
+ public class TwoFactorDatabase {
+ 
++    private static final long BLOCK_WINDOW_MS = 600_000L;
++
+     private final FlorestDiscordPro plugin;
+     private HikariDataSource dataSource;
+ 
+@@ -21,32 +25,29 @@ public class TwoFactorDatabase {
+         try {
+             File dataFolder = plugin.getDataFolder();
+             if (!dataFolder.exists()) {
+-                dataFolder.mkdirs(); // 👈 СОЗДАЁМ ПАПКУ, ЕСЛИ ЕЁ НЕТ
++                dataFolder.mkdirs();
+             }
+-            String dbPath = plugin.getDataFolder().getAbsolutePath() + "/twofa.db";
++            String dbPath = dataFolder.getAbsolutePath() + "/twofa.db";
+ 
+             HikariConfig config = new HikariConfig();
+             config.setJdbcUrl("jdbc:sqlite:" + dbPath);
+             config.setDriverClassName("org.sqlite.JDBC");
+ 
+-            // Настройки пула
+-            config.setMaximumPoolSize(10);
+-            config.setMinimumIdle(2);
++            config.setMaximumPoolSize(1);
++            config.setMinimumIdle(1);
+             config.setConnectionTimeout(30000);
+             config.setIdleTimeout(600000);
+             config.setMaxLifetime(1800000);
+ 
+-            // Настройки SQLite
+             config.addDataSourceProperty("foreign_keys", "true");
+             config.addDataSourceProperty("journal_mode", "WAL");
+             config.addDataSourceProperty("synchronous", "NORMAL");
+-            config.addDataSourceProperty("cache_size", "10000");
++            config.addDataSourceProperty("busy_timeout", "5000");
+ 
+             dataSource = new HikariDataSource(config);
+-            plugin.getLogger().info("✅ HikariCP + SQLite инициализированы для 2FA!");
+-
++            plugin.getLogger().info("HikariCP + SQLite инициализированы для 2FA");
+         } catch (Exception e) {
+-            plugin.getLogger().severe("❌ Не удалось инициализировать БД: " + e.getMessage());
++            plugin.getLogger().log(Level.SEVERE, "Не удалось инициализировать БД 2FA", e);
+             plugin.getServer().getPluginManager().disablePlugin(plugin);
+         }
+     }
+@@ -55,7 +56,8 @@ public class TwoFactorDatabase {
+         String sql = """
+             CREATE TABLE IF NOT EXISTS twofa (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+-                username VARCHAR(16) NOT NULL UNIQUE,
++                uuid VARCHAR(36),
++                username VARCHAR(16) NOT NULL COLLATE NOCASE UNIQUE,
+                 telegram_id VARCHAR(64) NOT NULL,
+                 code VARCHAR(10),
+                 code_expires BIGINT,
+@@ -68,108 +70,202 @@ public class TwoFactorDatabase {
+         try (Connection conn = dataSource.getConnection();
+              Statement stmt = conn.createStatement()) {
+             stmt.execute(sql);
+-            plugin.getLogger().info("✅ Таблица twofa создана/проверена!");
++            if (!hasColumn(conn, "twofa", "uuid")) {
++                stmt.execute("ALTER TABLE twofa ADD COLUMN uuid VARCHAR(36);");
++            }
++            stmt.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_twofa_uuid ON twofa(uuid);");
++            plugin.getLogger().info("Таблица twofa проверена");
+         } catch (SQLException e) {
+-            plugin.getLogger().severe("❌ Ошибка создания таблицы: " + e.getMessage());
++            plugin.getLogger().log(Level.SEVERE, "Ошибка создания таблицы twofa", e);
++        }
++    }
++
++    private boolean hasColumn(Connection conn, String table, String column) throws SQLException {
++        try (Statement st = conn.createStatement();
++             ResultSet rs = st.executeQuery("PRAGMA table_info(" + table + ")")) {
++            while (rs.next()) {
++                if (column.equalsIgnoreCase(rs.getString("name"))) {
++                    return true;
++                }
++            }
+         }
++        return false;
+     }
+ 
+-    // Сохранение или обновление записи
+-    public void saveOrUpdate(String username, String telegramId, String code, long expires, boolean enabled) {
++    public void saveOrUpdate(UUID uuid, String username, String discordId, String code, long expires, boolean enabled) {
+         String sql = """
+-            INSERT INTO twofa (username, telegram_id, code, code_expires, enabled)
+-            VALUES (?, ?, ?, ?, ?)
++            INSERT INTO twofa (uuid, username, telegram_id, code, code_expires, enabled, attempts, last_attempt)
++            VALUES (?, ?, ?, ?, ?, ?, 0, 0)
+             ON CONFLICT(username) DO UPDATE SET
++                uuid = COALESCE(excluded.uuid, twofa.uuid),
+                 telegram_id = excluded.telegram_id,
+                 code = excluded.code,
+                 code_expires = excluded.code_expires,
+-                enabled = excluded.enabled
++                enabled = excluded.enabled,
++                attempts = 0,
++                last_attempt = 0
+         """;
+ 
+         try (Connection conn = dataSource.getConnection();
+              PreparedStatement pstmt = conn.prepareStatement(sql)) {
+-            pstmt.setString(1, username);
+-            pstmt.setString(2, telegramId);
+-            pstmt.setString(3, code);
+-            pstmt.setLong(4, expires);
+-            pstmt.setBoolean(5, enabled);
++            pstmt.setString(1, uuid != null ? uuid.toString() : null);
++            pstmt.setString(2, username);
++            pstmt.setString(3, discordId);
++            pstmt.setString(4, code);
++            pstmt.setLong(5, expires);
++            pstmt.setBoolean(6, enabled);
+             pstmt.executeUpdate();
+         } catch (SQLException e) {
+-            plugin.getLogger().severe("❌ Ошибка сохранения 2FA данных: " + e.getMessage());
++            plugin.getLogger().log(Level.SEVERE, "Ошибка сохранения 2FA данных для " + username, e);
++        }
++    }
++
++    public void saveOrUpdate(String username, String discordId, String code, long expires, boolean enabled) {
++        saveOrUpdate(null, username, discordId, code, expires, enabled);
++    }
++
++    public TwoFactorData getByPlayer(UUID uuid, String username) {
++        if (uuid != null) {
++            TwoFactorData byUuid = querySingle("SELECT * FROM twofa WHERE uuid = ?", uuid.toString());
++            if (byUuid != null) {
++                return byUuid;
++            }
++        }
++        if (username != null) {
++            TwoFactorData byName = querySingle("SELECT * FROM twofa WHERE LOWER(username) = LOWER(?)", username);
++            if (byName != null && byName.uuid == null && uuid != null) {
++                bindUuid(byName.username, uuid);
++                return new TwoFactorData(uuid.toString(), byName.username, byName.telegramId,
++                        byName.code, byName.codeExpires, byName.enabled, byName.attempts, byName.lastAttempt);
++            }
++            return byName;
+         }
++        return null;
+     }
+ 
+-    // Получить данные игрока по имени
+     public TwoFactorData getByUsername(String username) {
+-        String sql = "SELECT * FROM twofa WHERE username = ?";
++        if (username == null) return null;
++        return querySingle("SELECT * FROM twofa WHERE LOWER(username) = LOWER(?)", username);
++    }
+ 
++    private TwoFactorData querySingle(String sql, String param) {
+         try (Connection conn = dataSource.getConnection();
+              PreparedStatement pstmt = conn.prepareStatement(sql)) {
+-            pstmt.setString(1, username);
+-            ResultSet rs = pstmt.executeQuery();
+-
+-            if (rs.next()) {
+-                return new TwoFactorData(
+-                        rs.getString("username"),
+-                        rs.getString("telegram_id"),
+-                        rs.getString("code"),
+-                        rs.getLong("code_expires"),
+-                        rs.getBoolean("enabled"),
+-                        rs.getInt("attempts"),
+-                        rs.getLong("last_attempt")
+-                );
++            pstmt.setString(1, param);
++            try (ResultSet rs = pstmt.executeQuery()) {
++                if (rs.next()) {
++                    return new TwoFactorData(
++                            rs.getString("uuid"),
++                            rs.getString("username"),
++                            rs.getString("telegram_id"),
++                            rs.getString("code"),
++                            rs.getLong("code_expires"),
++                            rs.getBoolean("enabled"),
++                            rs.getInt("attempts"),
++                            rs.getLong("last_attempt")
++                    );
++                }
+             }
+         } catch (SQLException e) {
+-            plugin.getLogger().severe("❌ Ошибка получения данных: " + e.getMessage());
++            plugin.getLogger().log(Level.SEVERE, "Ошибка чтения данных 2FA", e);
+         }
+         return null;
+     }
+ 
+-    // Обновить код и время
+-    public void updateCode(String username, String code, long expires) {
+-        String sql = "UPDATE twofa SET code = ?, code_expires = ? WHERE username = ?";
++    private void bindUuid(String username, UUID uuid) {
++        String sql = "UPDATE twofa SET uuid = ? WHERE LOWER(username) = LOWER(?) AND uuid IS NULL";
++        try (Connection conn = dataSource.getConnection();
++             PreparedStatement pstmt = conn.prepareStatement(sql)) {
++            pstmt.setString(1, uuid.toString());
++            pstmt.setString(2, username);
++            pstmt.executeUpdate();
++        } catch (SQLException e) {
++            plugin.getLogger().log(Level.WARNING, "Не удалось привязать UUID для " + username, e);
++        }
++    }
++
++    public void updateCode(UUID uuid, String username, String code, long expires) {
++        String sql = uuid != null
++                ? "UPDATE twofa SET code = ?, code_expires = ? WHERE uuid = ? OR LOWER(username) = LOWER(?)"
++                : "UPDATE twofa SET code = ?, code_expires = ? WHERE LOWER(username) = LOWER(?)";
+ 
+         try (Connection conn = dataSource.getConnection();
+              PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             pstmt.setString(1, code);
+             pstmt.setLong(2, expires);
+-            pstmt.setString(3, username);
++            if (uuid != null) {
++                pstmt.setString(3, uuid.toString());
++                pstmt.setString(4, username);
++            } else {
++                pstmt.setString(3, username);
++            }
+             pstmt.executeUpdate();
+         } catch (SQLException e) {
+-            plugin.getLogger().severe("❌ Ошибка обновления кода: " + e.getMessage());
++            plugin.getLogger().log(Level.SEVERE, "Ошибка обновления кода 2FA", e);
+         }
+     }
+ 
+-    // Увеличить счётчик попыток
+-    public void incrementAttempts(String username) {
+-        String sql = "UPDATE twofa SET attempts = attempts + 1, last_attempt = ? WHERE username = ?";
++    public void updateCode(String username, String code, long expires) {
++        updateCode(null, username, code, expires);
++    }
++
++    public int incrementAttemptsAndGet(UUID uuid, String username) {
++        long now = System.currentTimeMillis();
++        TwoFactorData current = getByPlayer(uuid, username);
++        int nextAttempts = (current != null && (now - current.lastAttempt) < BLOCK_WINDOW_MS)
++                ? current.attempts + 1
++                : 1;
++
++        String sql = uuid != null
++                ? "UPDATE twofa SET attempts = ?, last_attempt = ? WHERE uuid = ? OR LOWER(username) = LOWER(?)"
++                : "UPDATE twofa SET attempts = ?, last_attempt = ? WHERE LOWER(username) = LOWER(?)";
+ 
+         try (Connection conn = dataSource.getConnection();
+              PreparedStatement pstmt = conn.prepareStatement(sql)) {
+-            pstmt.setLong(1, System.currentTimeMillis());
+-            pstmt.setString(2, username);
++            pstmt.setInt(1, nextAttempts);
++            pstmt.setLong(2, now);
++            if (uuid != null) {
++                pstmt.setString(3, uuid.toString());
++                pstmt.setString(4, username);
++            } else {
++                pstmt.setString(3, username);
++            }
+             pstmt.executeUpdate();
+         } catch (SQLException e) {
+-            plugin.getLogger().severe("❌ Ошибка обновления попыток: " + e.getMessage());
++            plugin.getLogger().log(Level.SEVERE, "Ошибка обновления попыток 2FA", e);
+         }
++        return nextAttempts;
+     }
+ 
+-    // Сбросить попытки
+-    public void resetAttempts(String username) {
+-        String sql = "UPDATE twofa SET attempts = 0 WHERE username = ?";
++    public void incrementAttempts(String username) {
++        incrementAttemptsAndGet(null, username);
++    }
++
++    public void resetAttempts(UUID uuid, String username) {
++        String sql = uuid != null
++                ? "UPDATE twofa SET attempts = 0, last_attempt = 0 WHERE uuid = ? OR LOWER(username) = LOWER(?)"
++                : "UPDATE twofa SET attempts = 0, last_attempt = 0 WHERE LOWER(username) = LOWER(?)";
+ 
+         try (Connection conn = dataSource.getConnection();
+              PreparedStatement pstmt = conn.prepareStatement(sql)) {
+-            pstmt.setString(1, username);
++            if (uuid != null) {
++                pstmt.setString(1, uuid.toString());
++                pstmt.setString(2, username);
++            } else {
++                pstmt.setString(1, username);
++            }
+             pstmt.executeUpdate();
+         } catch (SQLException e) {
+-            plugin.getLogger().severe("❌ Ошибка сброса попыток: " + e.getMessage());
++            plugin.getLogger().log(Level.SEVERE, "Ошибка сброса попыток 2FA", e);
+         }
+     }
+ 
+-    // Включить/выключить 2FA
++    public void resetAttempts(String username) {
++        resetAttempts(null, username);
++    }
++
+     public void setEnabled(String username, boolean enabled) {
+-        String sql = "UPDATE twofa SET enabled = ? WHERE username = ?";
++        String sql = "UPDATE twofa SET enabled = ? WHERE LOWER(username) = LOWER(?)";
+ 
+         try (Connection conn = dataSource.getConnection();
+              PreparedStatement pstmt = conn.prepareStatement(sql)) {
+@@ -177,33 +273,42 @@ public class TwoFactorDatabase {
+             pstmt.setString(2, username);
+             pstmt.executeUpdate();
+         } catch (SQLException e) {
+-            plugin.getLogger().severe("❌ Ошибка обновления статуса 2FA: " + e.getMessage());
++            plugin.getLogger().log(Level.SEVERE, "Ошибка обновления статуса 2FA", e);
+         }
+     }
+ 
+-    // Удалить запись
+-    public void delete(String username) {
+-        String sql = "DELETE FROM twofa WHERE username = ?";
++    public void delete(UUID uuid, String username) {
++        String sql = uuid != null
++                ? "DELETE FROM twofa WHERE uuid = ? OR LOWER(username) = LOWER(?)"
++                : "DELETE FROM twofa WHERE LOWER(username) = LOWER(?)";
+ 
+         try (Connection conn = dataSource.getConnection();
+              PreparedStatement pstmt = conn.prepareStatement(sql)) {
+-            pstmt.setString(1, username);
++            if (uuid != null) {
++                pstmt.setString(1, uuid.toString());
++                pstmt.setString(2, username);
++            } else {
++                pstmt.setString(1, username);
++            }
+             pstmt.executeUpdate();
+         } catch (SQLException e) {
+-            plugin.getLogger().severe("❌ Ошибка удаления: " + e.getMessage());
++            plugin.getLogger().log(Level.SEVERE, "Ошибка удаления 2FA", e);
+         }
+     }
+ 
+-    // Закрыть пул
++    public void delete(String username) {
++        delete(null, username);
++    }
++
+     public void close() {
+         if (dataSource != null && !dataSource.isClosed()) {
+             dataSource.close();
+-            plugin.getLogger().info("✅ HikariCP пул закрыт.");
++            plugin.getLogger().info("HikariCP пул 2FA закрыт");
+         }
+     }
+ 
+-    // Вспомогательный класс для хранения данных
+     public static class TwoFactorData {
++        public final String uuid;
+         public final String username;
+         public final String telegramId;
+         public final String code;
+@@ -212,7 +317,9 @@ public class TwoFactorDatabase {
+         public final int attempts;
+         public final long lastAttempt;
+ 
+-        public TwoFactorData(String username, String telegramId, String code, long codeExpires, boolean enabled, int attempts, long lastAttempt) {
++        public TwoFactorData(String uuid, String username, String telegramId, String code,
++                             long codeExpires, boolean enabled, int attempts, long lastAttempt) {
++            this.uuid = uuid;
+             this.username = username;
+             this.telegramId = telegramId;
+             this.code = code;
+@@ -223,7 +330,7 @@ public class TwoFactorDatabase {
+         }
+ 
+         public boolean isCodeValid(String inputCode, long currentTime) {
+-            if (code == null || code.isEmpty()) return false;
++            if (code == null || code.isEmpty() || "0".equals(code)) return false;
+             if (!code.equals(inputCode)) return false;
+             return currentTime <= codeExpires;
+         }
+@@ -235,4 +342,4 @@ public class TwoFactorDatabase {
+             return false;
+         }
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 5ec5fbff3daec630f43711f497894506e963795c Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:31:04 +0300
+Subject: [PATCH 05/18] harden 2fa freeze restrictions and folia scheduling
+
+---
+ .../florestDiscordPro/TwoFactorHandler.java   | 274 +++++++++++++-----
+ 1 file changed, 195 insertions(+), 79 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorHandler.java b/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorHandler.java
+index 19c93e8..a64b571 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorHandler.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorHandler.java
+@@ -3,13 +3,17 @@ package ru.florestdev.florestDiscordPro;
+ import org.bukkit.Bukkit;
+ import org.bukkit.ChatColor;
+ import org.bukkit.Location;
++import org.bukkit.entity.Entity;
+ import org.bukkit.entity.Player;
++import org.bukkit.entity.Projectile;
+ import org.bukkit.event.EventHandler;
+ import org.bukkit.event.EventPriority;
+ import org.bukkit.event.Listener;
+ import org.bukkit.event.block.BlockBreakEvent;
+ import org.bukkit.event.block.BlockPlaceEvent;
++import org.bukkit.event.entity.EntityDamageByEntityEvent;
+ import org.bukkit.event.entity.EntityDamageEvent;
++import org.bukkit.event.entity.EntityPickupItemEvent;
+ import org.bukkit.event.entity.FoodLevelChangeEvent;
+ import org.bukkit.event.inventory.InventoryClickEvent;
+ import org.bukkit.event.inventory.InventoryDragEvent;
+@@ -17,9 +21,10 @@ import org.bukkit.event.inventory.InventoryOpenEvent;
+ import org.bukkit.event.player.*;
+ import org.bukkit.potion.PotionEffect;
+ import org.bukkit.potion.PotionEffectType;
+-import org.bukkit.scheduler.BukkitRunnable;
+ 
++import java.util.Locale;
+ import java.util.Map;
++import java.util.Set;
+ import java.util.UUID;
+ import java.util.concurrent.ConcurrentHashMap;
+ 
+@@ -28,74 +33,137 @@ public class TwoFactorHandler implements Listener {
+     private final FlorestDiscordPro plugin;
+     private final Map<UUID, Location> frozenLocations = new ConcurrentHashMap<>();
+     private final Map<UUID, Boolean> frozenPlayers = new ConcurrentHashMap<>();
++    private final Map<UUID, Runnable> freezeTasks = new ConcurrentHashMap<>();
++    private final Set<UUID> internalTeleports = ConcurrentHashMap.newKeySet();
++    private final Map<UUID, LoginSession> loginSessions = new ConcurrentHashMap<>();
++    private final Map<UUID, PendingLink> pendingLinks = new ConcurrentHashMap<>();
+ 
+     public TwoFactorHandler(FlorestDiscordPro plugin) {
+         this.plugin = plugin;
+         Bukkit.getPluginManager().registerEvents(this, plugin);
+     }
+ 
+-    // 🧊 ЗАМОРОЗИТЬ ИГРОКА
+     public void freezePlayer(Player player) {
+         UUID uuid = player.getUniqueId();
+         frozenLocations.put(uuid, player.getLocation().clone());
+         frozenPlayers.put(uuid, true);
+ 
+-        // Эффект слепоты и замедления
++        Runnable oldTask = freezeTasks.remove(uuid);
++        if (oldTask != null) oldTask.run();
++
+         player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, Integer.MAX_VALUE, 1, false, false));
+-        // Отключаем полёт
+         player.setAllowFlight(false);
+         player.setFlying(false);
+ 
+-        // Отправляем сообщение
+-        player.sendMessage(ChatColor.RED + plugin.getConfig().getString("2fa_message_enter").replace("{username}", player.getName()));
+-
+-        // Запускаем задачу, которая будет телепортировать игрока обратно, если он попытается уйти
+-        new BukkitRunnable() {
+-            @Override
+-            public void run() {
+-                if (!frozenPlayers.containsKey(uuid)) {
+-                    this.cancel();
+-                    return;
+-                }
+-
+-                Player p = Bukkit.getPlayer(uuid);
+-                if (p == null || !p.isOnline()) {
+-                    this.cancel();
+-                    return;
+-                }
+-
+-                Location freezeLoc = frozenLocations.get(uuid);
+-                if (freezeLoc == null) return;
+-
+-                // Проверяем, не отошёл ли игрок от точки заморозки
+-                if (p.getLocation().distanceSquared(freezeLoc) > 0.25) {
+-                    // Универсальная телепортация (работает везде)
+-                    player.teleport(freezeLoc);
+-                }
++        String enterMsg = plugin.getConfig().getString("2fa_message_enter", "§cВведи код 2FA: /2fa code <код>")
++                .replace("{username}", player.getName());
++        player.sendMessage(ChatColor.RED + enterMsg);
++
++        Runnable task = Sched.runEntityTimer(plugin, player, cancel -> {
++            if (!frozenPlayers.containsKey(uuid)) {
++                cancel.run();
++                return;
++            }
++            Player p = Bukkit.getPlayer(uuid);
++            if (p == null || !p.isOnline()) {
++                cancel.run();
++                return;
+             }
+-        }.runTaskTimer(plugin, 0L, 5L);
++            Location freezeLoc = frozenLocations.get(uuid);
++            if (freezeLoc == null || freezeLoc.getWorld() == null) return;
++            if (!p.getWorld().equals(freezeLoc.getWorld()) || p.getLocation().distanceSquared(freezeLoc) > 0.25) {
++                internalTeleports.add(uuid);
++                Sched.teleport(p, freezeLoc);
++            }
++        }, 5L, 5L);
++        freezeTasks.put(uuid, task);
+     }
+ 
+-    // 🔓 РАЗМОРОЗИТЬ ИГРОКА
+     public void unfreezePlayer(Player player) {
+         UUID uuid = player.getUniqueId();
++        boolean wasFrozen = frozenPlayers.remove(uuid) != null;
+         frozenLocations.remove(uuid);
+-        frozenPlayers.remove(uuid);
++        loginSessions.remove(uuid);
++        internalTeleports.remove(uuid);
++        Runnable task = freezeTasks.remove(uuid);
++        if (task != null) task.run();
+ 
+-        // Убираем эффекты
+-        player.removePotionEffect(PotionEffectType.BLINDNESS);
++        if (!wasFrozen) return;
+ 
+-        player.sendMessage("§a✅ 2FA подтверждена! Ты разморожен. Добро пожаловать!");
++        Sched.runAtEntity(plugin, player, () -> {
++            if (player.isOnline()) {
++                player.removePotionEffect(PotionEffectType.BLINDNESS);
++                player.sendMessage("§a2FA подтверждена. Добро пожаловать!");
++            }
++        });
++    }
++
++    public void clearPlayerState(UUID uuid) {
++        frozenPlayers.remove(uuid);
++        frozenLocations.remove(uuid);
++        loginSessions.remove(uuid);
++        pendingLinks.remove(uuid);
++        internalTeleports.remove(uuid);
++        Runnable task = freezeTasks.remove(uuid);
++        if (task != null) task.run();
+     }
+ 
+     public boolean isFrozen(Player player) {
+         return frozenPlayers.containsKey(player.getUniqueId());
+     }
+ 
+-    // 🚫 БЛОКИРОВКА ДВИЖЕНИЯ (если игрок попытается двигаться — возвращаем назад)
+-    @EventHandler(priority = EventPriority.HIGHEST)
++    public void registerLoginSession(UUID uuid, String token, long expiresAt) {
++        loginSessions.put(uuid, new LoginSession(token, expiresAt));
++    }
++
++    public boolean consumeLoginSession(UUID uuid, String token) {
++        if (token == null || token.isEmpty()) return false;
++        LoginSession session = loginSessions.get(uuid);
++        if (session == null) return false;
++        if (System.currentTimeMillis() > session.expiresAt || !session.token.equals(token)) {
++            return false;
++        }
++        return loginSessions.remove(uuid, session);
++    }
++
++    public void registerPendingLink(UUID uuid, String discordId, String code, long expiresAt) {
++        pendingLinks.put(uuid, new PendingLink(discordId, code, expiresAt));
++    }
++
++    public PendingLink consumePendingLink(UUID uuid, String code) {
++        if (code == null || code.isEmpty()) return null;
++        PendingLink link = pendingLinks.get(uuid);
++        if (link == null) return null;
++        if (System.currentTimeMillis() > link.expiresAt) {
++            pendingLinks.remove(uuid, link);
++            return null;
++        }
++        if (!link.code.equals(code)) {
++            return null;
++        }
++        pendingLinks.remove(uuid, link);
++        return link;
++    }
++
++    public boolean hasPendingLink(UUID uuid) {
++        PendingLink link = pendingLinks.get(uuid);
++        if (link == null) return false;
++        if (System.currentTimeMillis() > link.expiresAt) {
++            pendingLinks.remove(uuid, link);
++            return false;
++        }
++        return true;
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+     public void onPlayerMove(PlayerMoveEvent event) {
+         if (!isFrozen(event.getPlayer())) return;
++        Location from = event.getFrom();
++        Location to = event.getTo();
++        if (to != null && from.getWorld() != null && from.getWorld().equals(to.getWorld())
++                && from.getX() == to.getX() && from.getY() == to.getY() && from.getZ() == to.getZ()) {
++            return;
++        }
+         Location freezeLoc = frozenLocations.get(event.getPlayer().getUniqueId());
+         if (freezeLoc != null) {
+             event.setTo(freezeLoc);
+@@ -104,7 +172,14 @@ public class TwoFactorHandler implements Listener {
+         }
+     }
+ 
+-    // 🚫 БЛОКИРОВКА ПОВОРОТОВ
++    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
++    public void onPlayerTeleport(PlayerTeleportEvent event) {
++        UUID uuid = event.getPlayer().getUniqueId();
++        if (!frozenPlayers.containsKey(uuid)) return;
++        if (internalTeleports.remove(uuid)) return;
++        event.setCancelled(true);
++    }
++
+     @EventHandler(priority = EventPriority.HIGHEST)
+     public void onPlayerInteract(PlayerInteractEvent event) {
+         if (isFrozen(event.getPlayer())) {
+@@ -112,38 +187,62 @@ public class TwoFactorHandler implements Listener {
+         }
+     }
+ 
+-    // 🚫 БЛОКИРОВКА КЛИКОВ ПО ИНВЕНТАРЮ
++    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
++    public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
++        if (isFrozen(event.getPlayer())) {
++            event.setCancelled(true);
++        }
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
++    public void onPlayerInteractAtEntity(PlayerInteractAtEntityEvent event) {
++        if (isFrozen(event.getPlayer())) {
++            event.setCancelled(true);
++        }
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
++    public void onDropItem(PlayerDropItemEvent event) {
++        if (isFrozen(event.getPlayer())) {
++            event.setCancelled(true);
++        }
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
++    public void onPickupItem(EntityPickupItemEvent event) {
++        if (event.getEntity() instanceof Player player && isFrozen(player)) {
++            event.setCancelled(true);
++        }
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
++    public void onSwapHand(PlayerSwapHandItemsEvent event) {
++        if (isFrozen(event.getPlayer())) {
++            event.setCancelled(true);
++        }
++    }
++
+     @EventHandler(priority = EventPriority.HIGHEST)
+     public void onInventoryClick(InventoryClickEvent event) {
+-        if (event.getWhoClicked() instanceof Player) {
+-            Player player = (Player) event.getWhoClicked();
+-            if (isFrozen(player)) {
+-                event.setCancelled(true);
+-            }
++        if (event.getWhoClicked() instanceof Player player && isFrozen(player)) {
++            event.setCancelled(true);
+         }
+     }
+ 
+     @EventHandler(priority = EventPriority.HIGHEST)
+     public void onInventoryDrag(InventoryDragEvent event) {
+-        if (event.getWhoClicked() instanceof Player) {
+-            Player player = (Player) event.getWhoClicked();
+-            if (isFrozen(player)) {
+-                event.setCancelled(true);
+-            }
++        if (event.getWhoClicked() instanceof Player player && isFrozen(player)) {
++            event.setCancelled(true);
+         }
+     }
+ 
+     @EventHandler(priority = EventPriority.HIGHEST)
+     public void onInventoryOpen(InventoryOpenEvent event) {
+-        if (event.getPlayer() instanceof Player) {
+-            Player player = (Player) event.getPlayer();
+-            if (isFrozen(player)) {
+-                event.setCancelled(true);
+-            }
++        if (event.getPlayer() instanceof Player player && isFrozen(player)) {
++            event.setCancelled(true);
+         }
+     }
+ 
+-    // 🚫 БЛОКИРОВКА РАЗРУШЕНИЯ / СТАВКИ БЛОКОВ
+     @EventHandler(priority = EventPriority.HIGHEST)
+     public void onBlockBreak(BlockBreakEvent event) {
+         if (isFrozen(event.getPlayer())) {
+@@ -158,51 +257,68 @@ public class TwoFactorHandler implements Listener {
+         }
+     }
+ 
+-    // 🚫 БЛОКИРОВКА УРОНА (чтобы не убили во время 2FA)
+     @EventHandler(priority = EventPriority.HIGHEST)
+     public void onEntityDamage(EntityDamageEvent event) {
+-        if (event.getEntity() instanceof Player) {
+-            Player player = (Player) event.getEntity();
+-            if (isFrozen(player)) {
+-                event.setCancelled(true);
+-            }
++        if (event.getEntity() instanceof Player player && isFrozen(player)) {
++            event.setCancelled(true);
++        }
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
++    public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
++        Player attacker = resolveAttacker(event.getDamager());
++        if (attacker != null && isFrozen(attacker)) {
++            event.setCancelled(true);
++        }
++    }
++
++    private Player resolveAttacker(Entity damager) {
++        if (damager instanceof Player player) {
++            return player;
++        }
++        if (damager instanceof Projectile proj && proj.getShooter() instanceof Player shooter) {
++            return shooter;
+         }
++        return null;
+     }
+ 
+-    // 🚫 БЛОКИРОВКА ГОЛОДА
+     @EventHandler(priority = EventPriority.HIGHEST)
+     public void onFoodLevelChange(FoodLevelChangeEvent event) {
+-        if (event.getEntity() instanceof Player) {
+-            Player player = (Player) event.getEntity();
+-            if (isFrozen(player)) {
+-                event.setCancelled(true);
+-            }
++        if (event.getEntity() instanceof Player player && isFrozen(player)) {
++            event.setCancelled(true);
+         }
+     }
+ 
+-    // 🚫 БЛОКИРОВКА ЧАТА (кроме команды /ftp code)
+     @EventHandler(priority = EventPriority.LOWEST)
+     public void onPlayerChat(AsyncPlayerChatEvent event) {
+         if (isFrozen(event.getPlayer())) {
+             event.setCancelled(true);
+-            event.getPlayer().sendMessage(ChatColor.RED + plugin.getConfig().getString("2fa_not_passed"));
++            event.getPlayer().sendMessage(ChatColor.RED + plugin.getConfig().getString("2fa_not_passed", "Сначала пройди 2FA!"));
+         }
+     }
+ 
+-    // 🚫 БЛОКИРОВКА КОМАНД (кроме /ftp code и /login)
+     @EventHandler(priority = EventPriority.LOWEST)
+     public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent event) {
+         if (!isFrozen(event.getPlayer())) return;
+ 
+-        String command = event.getMessage().toLowerCase();
+-        // Разрешённые команды
+-        if (command.startsWith("/2fa code") ||
+-                command.startsWith("/l") ||
+-                command.startsWith("/login")) {
+-            return; // Пропускаем
++        String raw = event.getMessage().trim().toLowerCase(Locale.ROOT);
++        String[] parts = raw.split("\\s+");
++        String cmd = parts[0];
++
++        boolean allowed = cmd.equals("/l")
++                || cmd.equals("/login")
++                || ((cmd.equals("/2fa") || cmd.equals("/twofa") || cmd.equals("/2factor"))
++                && parts.length >= 2 && parts[1].equals("code"));
++
++        if (allowed) {
++            return;
+         }
+ 
+         event.setCancelled(true);
+-        event.getPlayer().sendMessage(ChatColor.RED + plugin.getConfig().getString("2fa_not_passed"));
++        event.getPlayer().sendMessage(ChatColor.RED + plugin.getConfig().getString("2fa_not_passed", "Сначала пройди 2FA!"));
+     }
+-}
+\ No newline at end of file
++
++    public record LoginSession(String token, long expiresAt) {}
++
++    public record PendingLink(String discordId, String code, long expiresAt) {}
++}
+-- 
+2.56.1.windows.1
+
+
+From 5a55fc8e5f9fb811f9b68dd17ad716e56d652e32 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:31:23 +0300
+Subject: [PATCH 06/18] use async prelogin cache and secure random in player
+ tracker
+
+---
+ .../florestDiscordPro/PlayerTracker.java      | 140 +++++++++++-------
+ 1 file changed, 90 insertions(+), 50 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/PlayerTracker.java b/src/main/java/ru/florestdev/florestDiscordPro/PlayerTracker.java
+index 1036f0e..d956485 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/PlayerTracker.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/PlayerTracker.java
+@@ -7,24 +7,29 @@ import net.luckperms.api.model.user.User;
+ import org.bukkit.Bukkit;
+ import org.bukkit.entity.Player;
+ import org.bukkit.event.EventHandler;
++import org.bukkit.event.EventPriority;
+ import org.bukkit.event.Listener;
++import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+ import org.bukkit.event.player.PlayerJoinEvent;
+ import org.bukkit.event.player.PlayerQuitEvent;
+ import org.bukkit.plugin.RegisteredServiceProvider;
+ 
+-import java.text.SimpleDateFormat;
+-import java.util.Date;
+-import java.util.Random;
++import java.security.SecureRandom;
++import java.util.Map;
++import java.util.UUID;
++import java.util.concurrent.ConcurrentHashMap;
+ import java.util.regex.Pattern;
+ 
+ public class PlayerTracker implements Listener {
+ 
+-    private final FlorestDiscordPro plugin;
+-    private final Methods methods;
+-
++    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+     private static final Pattern HEX_GRADIENT_PATTERN = Pattern.compile("(?i)&#[0-9A-F]{6}");
+     private static final Pattern MC_FORMAT_PATTERN = Pattern.compile("(?i)[§&][0-9A-FK-OR]");
+ 
++    private final FlorestDiscordPro plugin;
++    private final Methods methods;
++    private final Map<UUID, TwoFactorDatabase.TwoFactorData> preLoginCache = new ConcurrentHashMap<>();
++
+     public PlayerTracker(FlorestDiscordPro plugin, Methods methods) {
+         this.plugin = plugin;
+         this.methods = methods;
+@@ -32,48 +37,46 @@ public class PlayerTracker implements Listener {
+ 
+     public void register() {
+         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+-        plugin.getLogger().info("PlayerTracker (Discord) успешно зарегистрирован!");
++        plugin.getLogger().info("PlayerTracker (Discord) зарегистрирован");
++    }
++
++    @EventHandler(priority = EventPriority.MONITOR)
++    public void onPreLogin(AsyncPlayerPreLoginEvent event) {
++        if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) return;
++        TwoFactorDatabase.TwoFactorData data = plugin.getTwoFactorDatabase()
++                .getByPlayer(event.getUniqueId(), event.getName());
++        if (data != null) {
++            preLoginCache.put(event.getUniqueId(), data);
++        } else {
++            preLoginCache.remove(event.getUniqueId());
++        }
+     }
+ 
+     @EventHandler
+     public void onPlayerJoin(PlayerJoinEvent event) {
+         Player player = event.getPlayer();
++        UUID uuid = player.getUniqueId();
+         String channelId = plugin.getConfig().getString("discord_channel_id");
+ 
+-        // 2FA
+-        TwoFactorDatabase.TwoFactorData data = plugin.getTwoFactorDatabase().getByUsername(player.getName());
+-
+-        if (data != null && data.enabled) {
+-            if (data.isBlocked(3, 600000)) {
+-                player.kickPlayer("§cСлишком много попыток. Подождите 10 минут.");
+-                return;
+-            }
+-
+-            String code = String.format("%06d", new Random().nextInt(1000000));
+-            long expires = System.currentTimeMillis() + 120000;
+-            plugin.getTwoFactorDatabase().updateCode(player.getName(), code, expires);
+-
+-            // Отправляем сообщение с кнопками
+-            String msg = plugin.getConfig().getString("2fa_message",
+-                            "🔐 **2FA Login**\nИгрок: `{username}`\nIP: `{ip}`\nКод: `{code}`")
+-                    .replace("{username}", player.getName())
+-                    .replace("{ip}", player.getAddress() != null ? player.getAddress().getAddress().getHostAddress() : "unknown")
+-                    .replace("{code}", code);
+-
+-            // Кнопки
+-            Button accept = Button.success(player.getName() + "|its_me",
+-                    plugin.getConfig().getString("button_accept_login", "✅ Это я"));
+-            Button deny = Button.danger(player.getName() + "|its_not_me",
+-                    plugin.getConfig().getString("button_its_not_me", "❌ Это не я"));
+-
+-            methods.sendDiscordMessageWithButtons(data.telegramId, msg, accept, deny);
+-
+-            plugin.getTwoFactorHandler().freezePlayer(player);
++        TwoFactorDatabase.TwoFactorData cached = preLoginCache.remove(uuid);
++        if (cached != null) {
++            handleTwoFactorJoin(player, cached);
++        } else {
++            Sched.runAsync(plugin, () -> {
++                TwoFactorDatabase.TwoFactorData loaded = plugin.getTwoFactorDatabase()
++                        .getByPlayer(uuid, player.getName());
++                if (loaded != null && loaded.enabled) {
++                    Sched.runAtEntity(plugin, player, () -> {
++                        if (player.isOnline()) {
++                            handleTwoFactorJoin(player, loaded);
++                        }
++                    });
++                }
++            });
+         }
+ 
+-        // Join-сообщение (всегда, даже если 2FA)
+         if (plugin.getConfig().getBoolean("join_leave.enabled", true)) {
+-            String message = plugin.getConfig().getString("join_leave.human_joined", "📥 **{user}** зашел на сервер.")
++            String message = plugin.getConfig().getString("join_leave.human_joined", "**{user}** зашёл на сервер.")
+                     .replace("{user}", player.getName());
+ 
+             if (plugin.getConfig().getBoolean("support_prefix")) {
+@@ -85,7 +88,6 @@ public class PlayerTracker implements Listener {
+             methods.sendDiscordMessage(channelId, message);
+         }
+ 
+-        // Статус бота
+         try {
+             if (plugin.getDiscordManager() != null && plugin.getDiscordManager().getJda() != null) {
+                 plugin.getDiscordManager().getJda().getPresence().setActivity(
+@@ -93,23 +95,61 @@ public class PlayerTracker implements Listener {
+                                 .replace("{online}", String.valueOf(plugin.getServer().getOnlinePlayers().size())))
+                 );
+             }
+-        } catch (Exception ignored) {}
++        } catch (Exception ignored) {
++        }
+ 
+         updateChannelDescription();
+     }
+ 
++    private void handleTwoFactorJoin(Player player, TwoFactorDatabase.TwoFactorData data) {
++        if (!data.enabled) return;
++
++        if (data.isBlocked(3, 600_000L)) {
++            player.kickPlayer("§cСлишком много попыток. Подождите 10 минут.");
++            return;
++        }
++
++        plugin.getTwoFactorHandler().freezePlayer(player);
++
++        UUID uuid = player.getUniqueId();
++        String code = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
++        String token = Long.toHexString(SECURE_RANDOM.nextLong());
++        long expires = System.currentTimeMillis() + 120_000L;
++
++        plugin.getTwoFactorHandler().registerLoginSession(uuid, token, expires);
++
++        String ip = (player.getAddress() != null && player.getAddress().getAddress() != null)
++                ? player.getAddress().getAddress().getHostAddress()
++                : "unknown";
++
++        String msg = plugin.getConfig().getString("2fa_message",
++                        "**2FA Login**\nИгрок: `{username}`\nIP: `{ip}`\nКод: `{code}`")
++                .replace("{username}", player.getName())
++                .replace("{ip}", ip)
++                .replace("{code}", code);
++
++        Button accept = Button.success(uuid + "|its_me|" + token,
++                plugin.getConfig().getString("button_accept_login", "Это я"));
++        Button deny = Button.danger(uuid + "|its_not_me|" + token,
++                plugin.getConfig().getString("button_its_not_me", "Это не я"));
++
++        Sched.runAsync(plugin, () -> {
++            plugin.getTwoFactorDatabase().updateCode(uuid, player.getName(), code, expires);
++            methods.sendDiscordMessageWithButtons(data.telegramId, msg, accept, deny);
++        });
++    }
++
+     @EventHandler
+     public void onPlayerQuit(PlayerQuitEvent event) {
+-        if (plugin.getTwoFactorHandler().isFrozen(event.getPlayer())) {
+-            plugin.getTwoFactorHandler().unfreezePlayer(event.getPlayer());
+-        }
++        Player player = event.getPlayer();
++        UUID uuid = player.getUniqueId();
++        preLoginCache.remove(uuid);
++        plugin.getTwoFactorHandler().clearPlayerState(uuid);
+ 
+         if (!plugin.getConfig().getBoolean("join_leave.enabled", true)) return;
+ 
+-        Player player = event.getPlayer();
+         String channelId = plugin.getConfig().getString("discord_channel_id");
+-
+-        String message = plugin.getConfig().getString("join_leave.human_quited", "📤 **{user}** покинул нас.")
++        String message = plugin.getConfig().getString("join_leave.human_quited", "**{user}** покинул сервер.")
+                 .replace("{user}", player.getName());
+ 
+         if (plugin.getConfig().getBoolean("support_prefix")) {
+@@ -127,14 +167,14 @@ public class PlayerTracker implements Listener {
+                                 .replace("{online}", String.valueOf(Math.max(0, plugin.getServer().getOnlinePlayers().size() - 1))))
+                 );
+             }
+-        } catch (Exception ignored) {}
++        } catch (Exception ignored) {
++        }
+ 
+-        Bukkit.getScheduler().runTaskLater(plugin, this::updateChannelDescription, 40L);
++        Sched.runAsyncLater(plugin, this::updateChannelDescription, 40L);
+     }
+ 
+     private void updateChannelDescription() {
+         if (!plugin.getConfig().getBoolean("desc_editing_bool")) return;
+-        // Discord channel topic editing can be added here if needed
+     }
+ 
+     private String getPlayerPrefix(Player player) {
+@@ -156,4 +196,4 @@ public class PlayerTracker implements Listener {
+         text = MC_FORMAT_PATTERN.matcher(text).replaceAll("");
+         return text;
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From c4242c0acf5ddb494bf63c80f2619d2d5b04ad41 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:31:42 +0300
+Subject: [PATCH 07/18] require confirmation on 2fa link and enforce attempt
+ limit
+
+---
+ .../florestDiscordPro/TwoFactorCommand.java   | 264 +++++++++++++-----
+ 1 file changed, 198 insertions(+), 66 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorCommand.java b/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorCommand.java
+index cd8874f..8da98ef 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorCommand.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorCommand.java
+@@ -7,92 +7,224 @@ import org.bukkit.command.CommandSender;
+ import org.bukkit.entity.Player;
+ import org.jetbrains.annotations.NotNull;
+ 
++import java.security.SecureRandom;
++import java.util.UUID;
++
+ public class TwoFactorCommand implements CommandExecutor {
+-    /**
+-     * @param sender  Source of the command
+-     * @param command Command which was executed
+-     * @param label   Alias of the command which was used
+-     * @param args    Passed command arguments
+-     * @return
+-     */
+ 
+-    private FlorestDiscordPro telegramPRO;
++    private static final int MAX_ATTEMPTS = 3;
++    private static final long BLOCK_DURATION_MS = 600_000L;
++    private static final long CONFIRM_TTL_MS = 120_000L;
++    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
++
++    private final FlorestDiscordPro plugin;
+ 
+     public TwoFactorCommand(FlorestDiscordPro plugin) {
+-        this.telegramPRO = plugin;
++        this.plugin = plugin;
+     }
+ 
+     @Override
+-    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
++    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command,
++                             @NotNull String label, @NotNull String[] args) {
+         if (args.length == 0) {
+-            sender.sendMessage(ChatColor.RED + "Command usage: /2fa <enable/disable/code> <username discord/code>");
++            sender.sendMessage(ChatColor.RED + "Использование: /2fa <enable|confirm|disable|code> <аргумент>");
+             return true;
+         }
+-        String arg = args[0];
+-        if (arg.equalsIgnoreCase("disable")) {
+-            if (args.length == 1) {
+-                TwoFactorDatabase.TwoFactorData data = telegramPRO.getTwoFactorDatabase().getByUsername(sender.getName());
+-                if (data == null || !data.enabled) {
+-                    sender.sendMessage(ChatColor.RED + telegramPRO.getConfig().getString("2fa_disabled"));
+-                    return true;
+-                }
+-                // Только потом удаляем
+-                telegramPRO.getTwoFactorDatabase().delete(sender.getName());
+-                sender.sendMessage(ChatColor.RED + telegramPRO.getConfig().getString("2fa_disabled"));
+-                return true;
+-            } else {
+-                if (sender.hasPermission("2fa.admin")) {
+-                    String username = args[1];
+-                    TwoFactorDatabase.TwoFactorData data = telegramPRO.getTwoFactorDatabase().getByUsername(username);
+-                    if (data == null || !data.enabled) {
+-                        sender.sendMessage(ChatColor.RED + telegramPRO.getConfig().getString("2fa_disabled"));
+-                        return true;
+-                    }
+-                    // Только потом удаляем
+-                    telegramPRO.getTwoFactorDatabase().delete(username);
+-                    sender.sendMessage(ChatColor.RED + telegramPRO.getConfig().getString("2fa_disabled"));
+-                    return true;
+-                } else {
+-                    sender.sendMessage(ChatColor.RED + "No access!");
+-                    return true;
+-                }
+-            }
+-        } else if (arg.equalsIgnoreCase("enable")) {
+-            if (args.length == 1) {
+-                sender.sendMessage(ChatColor.RED + "Usage: /2fa enable <discord username>");
+-                return true;
++
++        String sub = args[0].toLowerCase();
++        switch (sub) {
++            case "disable" -> handleDisable(sender, args);
++            case "enable" -> handleEnable(sender, args);
++            case "confirm" -> handleConfirm(sender, args);
++            case "code" -> handleCode(sender, args);
++            default -> sender.sendMessage(ChatColor.RED + "Использование: /2fa <enable|confirm|disable|code> <аргумент>");
++        }
++        return true;
++    }
++
++    private void handleDisable(CommandSender sender, String[] args) {
++        if (args.length == 1) {
++            if (!(sender instanceof Player player)) {
++                sender.sendMessage("Использование из консоли: /2fa disable <игрок>");
++                return;
+             }
+-            telegramPRO.getMethods().sendDiscordMessageUser(args[1], telegramPRO.getConfig().getString("2fa_connected").replace("{player}", sender.getName()));
+-            sender.sendMessage(ChatColor.GREEN + telegramPRO.getConfig().getString("2fa_connected_minecraft"));
+-            telegramPRO.getTwoFactorDatabase().saveOrUpdate(sender.getName(), args[1], "0", 0, true);
+-            return true;
+-        } else if (arg.equalsIgnoreCase("code")) {
+-            if (args.length == 1) {
+-                sender.sendMessage(ChatColor.RED + "Usage: /2fa code <code>");
+-                return true;
++            if (plugin.getTwoFactorHandler().isFrozen(player)) {
++                player.sendMessage(ChatColor.RED + plugin.getConfig().getString("2fa_not_passed", "Сначала пройдите 2FA."));
++                return;
+             }
+-            if (telegramPRO.getTwoFactorDatabase().getByUsername(sender.getName()) == null || !telegramPRO.getTwoFactorDatabase().getByUsername(sender.getName()).enabled) {
+-                sender.sendMessage(ChatColor.RED + telegramPRO.getConfig().getString("2fa_inactive"));
+-                return true;
++            UUID uuid = player.getUniqueId();
++            String name = player.getName();
++            Sched.runAsync(plugin, () -> {
++                TwoFactorDatabase.TwoFactorData data = plugin.getTwoFactorDatabase().getByPlayer(uuid, name);
++                if (data == null || !data.enabled) {
++                    Sched.runAtEntity(plugin, player, () ->
++                            player.sendMessage(ChatColor.RED + plugin.getConfig().getString("2fa_inactive", "2FA не активирована.")));
++                    return;
++                }
++                plugin.getTwoFactorDatabase().delete(uuid, name);
++                Sched.runAtEntity(plugin, player, () ->
++                        player.sendMessage(ChatColor.YELLOW + plugin.getConfig().getString("2fa_disabled", "2FA отключена.")));
++            });
++            return;
++        }
++
++        if (!sender.hasPermission("2fa.admin")) {
++            sender.sendMessage(ChatColor.RED + "Нет доступа.");
++            return;
++        }
++        String targetName = args[1];
++        Sched.runAsync(plugin, () -> {
++            TwoFactorDatabase.TwoFactorData data = plugin.getTwoFactorDatabase().getByUsername(targetName);
++            if (data == null || !data.enabled) {
++                Sched.runGlobal(plugin, () ->
++                        sender.sendMessage(ChatColor.RED + plugin.getConfig().getString("2fa_inactive", "2FA не активирована.")));
++                return;
+             }
++            plugin.getTwoFactorDatabase().delete(targetName);
++            Sched.runGlobal(plugin, () ->
++                    sender.sendMessage(ChatColor.YELLOW + plugin.getConfig().getString("2fa_disabled", "2FA отключена.")));
++        });
++    }
++
++    private void handleEnable(CommandSender sender, String[] args) {
++        if (!(sender instanceof Player player)) {
++            sender.sendMessage("Команда доступна только игрокам.");
++            return;
++        }
++        if (args.length < 2) {
++            player.sendMessage(ChatColor.RED + "Использование: /2fa enable <Discord User ID>");
++            return;
++        }
++        String discordId = args[1].trim();
++        if (!Methods.isValidDiscordId(discordId)) {
++            player.sendMessage(ChatColor.RED + "Укажите числовой Discord User ID (17-20 цифр).");
++            return;
++        }
+ 
+-            if (telegramPRO.getTwoFactorDatabase().getByUsername(sender.getName()).code.equalsIgnoreCase("0")) {
+-                sender.sendMessage(ChatColor.RED + telegramPRO.getConfig().getString("2fa_passed"));
+-                return true;
++        UUID uuid = player.getUniqueId();
++        String name = player.getName();
++        Sched.runAsync(plugin, () -> {
++            TwoFactorDatabase.TwoFactorData existing = plugin.getTwoFactorDatabase().getByPlayer(uuid, name);
++            if (existing != null && existing.enabled) {
++                Sched.runAtEntity(plugin, player, () ->
++                        player.sendMessage(ChatColor.RED + "2FA уже привязана. Сначала отключите её через /2fa disable."));
++                return;
+             }
+ 
+-            if (telegramPRO.getTwoFactorDatabase().getByUsername(sender.getName()).isCodeValid(args[1], System.currentTimeMillis())) {
+-                sender.sendMessage(ChatColor.GREEN + telegramPRO.getConfig().getString("2fa_verified"));
+-                telegramPRO.getTwoFactorHandler().unfreezePlayer((Player) sender);
+-                telegramPRO.getTwoFactorDatabase().updateCode(sender.getName(), "0", 0);
+-                return  true;
+-            } else {
+-                Player sender_as_player = (Player) sender;
+-                sender_as_player.kickPlayer(ChatColor.RED + telegramPRO.getConfig().getString("2fa_failed"));
++            String confirmCode = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
++            plugin.getTwoFactorHandler().registerPendingLink(uuid, discordId, confirmCode,
++                    System.currentTimeMillis() + CONFIRM_TTL_MS);
++
++            String dmText = plugin.getConfig().getString("2fa_connected",
++                            "Запрос привязки Discord к аккаунту **{player}**. Код подтверждения: `{code}`")
++                    .replace("{player}", name)
++                    .replace("{code}", confirmCode);
++            if (!dmText.contains(confirmCode)) {
++                dmText = dmText + "\nКод подтверждения: `" + confirmCode + "`";
+             }
++            plugin.getMethods().sendDiscordMessageUser(discordId, dmText);
++
++            Sched.runAtEntity(plugin, player, () -> {
++                player.sendMessage(ChatColor.GREEN + plugin.getConfig().getString("2fa_connected_minecraft",
++                        "Код подтверждения отправлен в Discord ЛС."));
++                player.sendMessage(ChatColor.YELLOW + "Введите /2fa confirm <код> в течение 2 минут.");
++            });
++        });
++    }
+ 
++    private void handleConfirm(CommandSender sender, String[] args) {
++        if (!(sender instanceof Player player)) {
++            sender.sendMessage("Команда доступна только игрокам.");
++            return;
++        }
++        if (args.length < 2) {
++            player.sendMessage(ChatColor.RED + "Использование: /2fa confirm <код>");
++            return;
+         }
++        confirmPendingLink(player, args[1].trim());
++    }
+ 
++    private boolean confirmPendingLink(Player player, String code) {
++        UUID uuid = player.getUniqueId();
++        TwoFactorHandler.PendingLink link = plugin.getTwoFactorHandler().consumePendingLink(uuid, code);
++        if (link == null) {
++            player.sendMessage(ChatColor.RED + "Код подтверждения неверен или истёк.");
++            return false;
++        }
++        String name = player.getName();
++        Sched.runAsync(plugin, () -> {
++            TwoFactorDatabase.TwoFactorData existing = plugin.getTwoFactorDatabase().getByPlayer(uuid, name);
++            if (existing != null && existing.enabled) {
++                Sched.runAtEntity(plugin, player, () ->
++                        player.sendMessage(ChatColor.RED + "2FA уже привязана."));
++                return;
++            }
++            plugin.getTwoFactorDatabase().saveOrUpdate(uuid, name, link.discordId(), "0", 0L, true);
++            Sched.runAtEntity(plugin, player, () ->
++                    player.sendMessage(ChatColor.GREEN + "2FA успешно привязана к Discord ID " + link.discordId() + "."));
++        });
+         return true;
+     }
++
++    private void handleCode(CommandSender sender, String[] args) {
++        if (!(sender instanceof Player player)) {
++            sender.sendMessage("Команда доступна только игрокам.");
++            return;
++        }
++        if (args.length < 2) {
++            player.sendMessage(ChatColor.RED + "Использование: /2fa code <код>");
++            return;
++        }
++        String inputCode = args[1].trim();
++        UUID uuid = player.getUniqueId();
++
++        if (!plugin.getTwoFactorHandler().isFrozen(player) && plugin.getTwoFactorHandler().hasPendingLink(uuid)) {
++            confirmPendingLink(player, inputCode);
++            return;
++        }
++
++        String name = player.getName();
++        Sched.runAsync(plugin, () -> {
++            TwoFactorDatabase.TwoFactorData data = plugin.getTwoFactorDatabase().getByPlayer(uuid, name);
++            if (data == null || !data.enabled) {
++                Sched.runAtEntity(plugin, player, () ->
++                        player.sendMessage(ChatColor.RED + plugin.getConfig().getString("2fa_inactive", "2FA не активирована.")));
++                return;
++            }
++            if ("0".equalsIgnoreCase(data.code)) {
++                Sched.runAtEntity(plugin, player, () ->
++                        player.sendMessage(ChatColor.RED + plugin.getConfig().getString("2fa_passed", "2FA уже пройдена.")));
++                return;
++            }
++            if (data.isBlocked(MAX_ATTEMPTS, BLOCK_DURATION_MS)) {
++                Sched.runAtEntity(plugin, player, () -> {
++                    if (player.isOnline()) {
++                        player.kickPlayer("§cСлишком много попыток. Подождите 10 минут.");
++                    }
++                });
++                return;
++            }
++
++            if (data.isCodeValid(inputCode, System.currentTimeMillis())) {
++                plugin.getTwoFactorDatabase().resetAttempts(uuid, name);
++                plugin.getTwoFactorDatabase().updateCode(uuid, name, "0", 0L);
++                Sched.runAtEntity(plugin, player, () -> {
++                    player.sendMessage(ChatColor.GREEN + plugin.getConfig().getString("2fa_verified", "Успешный вход."));
++                    plugin.getTwoFactorHandler().unfreezePlayer(player);
++                });
++            } else {
++                int attempts = plugin.getTwoFactorDatabase().incrementAttemptsAndGet(uuid, name);
++                Sched.runAtEntity(plugin, player, () -> {
++                    if (!player.isOnline()) return;
++                    if (attempts >= MAX_ATTEMPTS) {
++                        player.kickPlayer(ChatColor.RED + plugin.getConfig().getString("2fa_failed",
++                                "Превышен лимит попыток 2FA. Подождите 10 минут."));
++                    } else {
++                        int left = MAX_ATTEMPTS - attempts;
++                        player.sendMessage(ChatColor.RED + "Неверный код 2FA. Осталось попыток: " + left);
++                    }
++                });
++            }
++        });
++    }
+ }
+-- 
+2.56.1.windows.1
+
+
+From 8527db2828b421c275ec99d832fa0feec4907cdd Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:32:16 +0300
+Subject: [PATCH 08/18] enforce role checks command normalization and hide ip
+ in stats
+
+---
+ .../florestDiscordPro/DiscordListener.java    | 499 +++++++++---------
+ 1 file changed, 257 insertions(+), 242 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/DiscordListener.java b/src/main/java/ru/florestdev/florestDiscordPro/DiscordListener.java
+index 3f99bf1..f3b88b3 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/DiscordListener.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/DiscordListener.java
+@@ -1,53 +1,55 @@
+ package ru.florestdev.florestDiscordPro;
+ 
++import net.dv8tion.jda.api.EmbedBuilder;
+ import net.dv8tion.jda.api.Permission;
+ import net.dv8tion.jda.api.entities.Member;
+-import net.dv8tion.jda.api.entities.Message;
+ import net.dv8tion.jda.api.entities.User;
+-import net.dv8tion.jda.api.entities.emoji.Emoji;
+ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+ import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+ import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
+ import net.dv8tion.jda.api.events.message.react.MessageReactionAddEvent;
+ import net.dv8tion.jda.api.events.user.UserTypingEvent;
+ import net.dv8tion.jda.api.hooks.ListenerAdapter;
+-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+ import org.bukkit.Bukkit;
+ import org.bukkit.ChatColor;
+ import org.bukkit.entity.Player;
+ import org.jetbrains.annotations.NotNull;
+ 
++import java.awt.Color;
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.HashSet;
+ import java.util.List;
++import java.util.Locale;
+ import java.util.Map;
++import java.util.Set;
++import java.util.UUID;
+ import java.util.concurrent.ConcurrentHashMap;
+ import java.util.stream.Collectors;
+ 
+ public class DiscordListener extends ListenerAdapter {
+ 
++    private static final String PLACEHOLDER_ID = "000000000000000000";
++    private static final long TYPING_COOLDOWN_MS = 10_000L;
++
+     private final FlorestDiscordPro plugin;
+     private final Map<String, Long> typingCooldown = new ConcurrentHashMap<>();
+-    private final long COOLDOWN_MS = 10000;
+ 
+     public DiscordListener(FlorestDiscordPro plugin) {
+         this.plugin = plugin;
+     }
+ 
+-    Runtime runtime = Runtime.getRuntime();
+-
+     @Override
+     public void onMessageReceived(@NotNull MessageReceivedEvent event) {
+         if (event.getAuthor().isBot()) return;
+ 
+-        String channelId = plugin.getConfig().getString("discord_channel_id");
+-        if (!event.getChannel().getId().equals(channelId) && !event.isFromGuild()) {
+-            // Разрешаем ЛС только для /stats и 2FA-кнопок
+-            if (!event.isFromGuild()) {
+-                handlePrivateMessage(event);
+-            }
++        if (!event.isFromGuild()) {
++            handlePrivateMessage(event);
+             return;
+         }
+ 
+-        if (!event.getChannel().getId().equals(channelId)) return;
++        String channelId = plugin.getConfig().getString("discord_channel_id");
++        if (channelId == null || !event.getChannel().getId().equals(channelId)) return;
+ 
+         String messageText = event.getMessage().getContentRaw();
+         String userTag = event.getAuthor().getName();
+@@ -58,16 +60,15 @@ public class DiscordListener extends ListenerAdapter {
+         }
+ 
+         String ignorePrefix = plugin.getConfig().getString("restrictions.prefix_ignore_discord", "!");
+-        if (messageText.startsWith(ignorePrefix)) return;
++        if (ignorePrefix != null && !ignorePrefix.isEmpty() && messageText.startsWith(ignorePrefix)) return;
+ 
+         String format = plugin.getConfig().getString("minecraft_discord_format", "§9[Discord] §f{discord_name}: {discord_message}");
+         String formatted = format
+                 .replace("{discord_name}", userTag)
+                 .replace("{discord_message}", messageText);
+ 
+-        Bukkit.getScheduler().runTask(plugin, () ->
+-                Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', formatted))
+-        );
++        Sched.runGlobal(plugin, () ->
++                Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', formatted)));
+ 
+         if (plugin.getDiscordToTG() != null) {
+             plugin.getDiscordToTG().sendMessage(userTag, messageText);
+@@ -76,54 +77,71 @@ public class DiscordListener extends ListenerAdapter {
+ 
+     private void handlePrivateMessage(MessageReceivedEvent event) {
+         String text = event.getMessage().getContentRaw().trim();
+-        if (text.toLowerCase().startsWith("/stats")) {
++        if (text.toLowerCase(Locale.ROOT).startsWith("/stats")) {
+             String[] parts = text.split("\\s+", 2);
+             String arg = parts.length > 1 ? parts[1] : null;
+-            sendStats(event, arg, event.getAuthor(), true);
++            sendStats(event, arg, event.getAuthor());
+         }
+     }
+ 
+     @Override
+     public void onButtonInteraction(@NotNull ButtonInteractionEvent event) {
+         String id = event.getComponentId();
+-        if (!id.contains("|")) {
+-            event.reply("Неизвестная кнопка.").setEphemeral(true).queue();
++        String[] parts = id.split("\\|", 3);
++        if (parts.length < 3) {
++            event.reply("Недействительная или устаревшая кнопка.").setEphemeral(true).queue();
+             return;
+         }
+ 
+-        String[] parts = id.split("\\|", 2);
+-        if (parts.length < 2) return;
+-
+-        String username = parts[0];
++        UUID uuid;
++        try {
++            uuid = UUID.fromString(parts[0]);
++        } catch (IllegalArgumentException ex) {
++            event.reply("Некорректный идентификатор сессии.").setEphemeral(true).queue();
++            return;
++        }
+         String action = parts[1];
++        String token = parts[2];
+ 
+-        TwoFactorDatabase.TwoFactorData data = plugin.getTwoFactorDatabase().getByUsername(username);
+-        if (data == null || data.telegramId == null) {
++        TwoFactorDatabase.TwoFactorData data = plugin.getTwoFactorDatabase().getByPlayer(uuid, null);
++        if (data == null || !data.enabled || data.telegramId == null) {
+             event.reply("Данные 2FA не найдены.").setEphemeral(true).queue();
+             return;
+         }
+ 
+-        // Проверяем, что кнопку нажал именно владелец аккаунта
+-        if (!data.telegramId.equalsIgnoreCase(event.getUser().getName()) &&
+-                !data.telegramId.equals(event.getUser().getId())) {
++        if (!data.telegramId.equals(event.getUser().getId())) {
+             event.reply("Это не твой аккаунт.").setEphemeral(true).queue();
+             return;
+         }
+ 
+-        Bukkit.getScheduler().runTask(plugin, () -> {
+-            Player player = Bukkit.getPlayerExact(username);
+-            if (player == null || !player.isOnline()) {
+-                event.reply("Игрок сейчас не на сервере.").setEphemeral(true).queue();
++        Player player = Bukkit.getPlayer(uuid);
++        if (player == null || !player.isOnline()) {
++            event.reply("Игрок сейчас не на сервере.").setEphemeral(true).queue();
++            return;
++        }
++
++        if (!plugin.getTwoFactorHandler().consumeLoginSession(uuid, token)) {
++            event.reply("Сессия входа устарела или уже использована.").setEphemeral(true).queue();
++            return;
++        }
++
++        Sched.runAtEntity(plugin, player, () -> {
++            if (!player.isOnline()) {
++                event.reply("Игрок вышел с сервера.").setEphemeral(true).queue();
+                 return;
+             }
+-
+-            if (action.equals("its_not_me")) {
++            if ("its_not_me".equals(action)) {
+                 player.kickPlayer(plugin.getConfig().getString("2fa_btn_its_not_me", "§cВход отклонён через Discord."));
+                 event.reply("Игрок кикнут.").setEphemeral(true).queue();
+-            } else if (action.equals("its_me")) {
++            } else if ("its_me".equals(action)) {
+                 plugin.getTwoFactorHandler().unfreezePlayer(player);
+-                plugin.getTwoFactorDatabase().updateCode(username, "0", 0);
+-                event.reply("✅ Вход подтверждён. Игрок разморожен.").setEphemeral(true).queue();
++                Sched.runAsync(plugin, () -> {
++                    plugin.getTwoFactorDatabase().resetAttempts(uuid, player.getName());
++                    plugin.getTwoFactorDatabase().updateCode(uuid, player.getName(), "0", 0L);
++                });
++                event.reply("Вход подтверждён. Игрок разморожен.").setEphemeral(true).queue();
++            } else {
++                event.reply("Неизвестное действие.").setEphemeral(true).queue();
+             }
+         });
+     }
+@@ -131,12 +149,13 @@ public class DiscordListener extends ListenerAdapter {
+     @Override
+     public void onMessageReactionAdd(@NotNull MessageReactionAddEvent event) {
+         if (event.getUser() == null || event.getUser().isBot()) return;
+-        if (!event.getChannel().getId().equals(plugin.getConfig().getString("discord_channel_id"))) return;
++        String channelId = plugin.getConfig().getString("discord_channel_id");
++        if (channelId == null || !event.getChannel().getId().equals(channelId)) return;
+ 
+         String reactorName = event.getUser().getName();
+         String emoji;
+         try {
+-            if (event.getReaction().getEmoji().getType().name().equals("UNICODE")) {
++            if ("UNICODE".equals(event.getReaction().getEmoji().getType().name())) {
+                 emoji = event.getReaction().getEmoji().asUnicode().getName();
+             } else {
+                 emoji = ":" + event.getReaction().getEmoji().asCustom().getName() + ":";
+@@ -156,9 +175,8 @@ public class DiscordListener extends ListenerAdapter {
+                     .replace("{author}", message.getAuthor().getName())
+                     .replace("{message}", message.getContentRaw());
+ 
+-            Bukkit.getScheduler().runTask(plugin, () ->
+-                    Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', formatted))
+-            );
++            Sched.runGlobal(plugin, () ->
++                    Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', formatted)));
+         });
+     }
+ 
+@@ -166,14 +184,15 @@ public class DiscordListener extends ListenerAdapter {
+     public void onUserTyping(UserTypingEvent event) {
+         if (event.getUser().isBot()) return;
+         String requiredChannel = plugin.getConfig().getString("discord_channel_id");
+-        if (!event.getChannel().getId().equals(requiredChannel)) return;
++        if (requiredChannel == null || !event.getChannel().getId().equals(requiredChannel)) return;
+ 
+         String userId = event.getUser().getId();
+-        if (typingCooldown.getOrDefault(userId, 0L) + COOLDOWN_MS > System.currentTimeMillis()) return;
+-        typingCooldown.put(userId, System.currentTimeMillis());
++        long now = System.currentTimeMillis();
++        if (typingCooldown.getOrDefault(userId, 0L) + TYPING_COOLDOWN_MS > now) return;
++        typingCooldown.put(userId, now);
+ 
+         String discordName = event.getUser().getName();
+-        Bukkit.getScheduler().runTask(plugin, () -> {
++        Sched.runGlobal(plugin, () -> {
+             String format = plugin.getConfig().getString("minecraft_discord_typing_format", "§7{discord_name} печатает...");
+             String message = format.replace("{discord_name}", discordName);
+             Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', message));
+@@ -183,7 +202,8 @@ public class DiscordListener extends ListenerAdapter {
+     @Override
+     public void onMessageUpdate(@NotNull MessageUpdateEvent event) {
+         if (event.getAuthor().isBot()) return;
+-        if (!event.getChannel().getId().equals(plugin.getConfig().getString("discord_channel_id"))) return;
++        String channelId = plugin.getConfig().getString("discord_channel_id");
++        if (channelId == null || !event.getChannel().getId().equals(channelId)) return;
+ 
+         String newText = event.getMessage().getContentRaw();
+         String userTag = event.getAuthor().getName();
+@@ -194,213 +214,266 @@ public class DiscordListener extends ListenerAdapter {
+                 .replace("{discord_name}", userTag)
+                 .replace("{discord_message}", newText);
+ 
+-        Bukkit.getScheduler().runTask(plugin, () ->
+-                Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', formatted))
+-        );
++        Sched.runGlobal(plugin, () ->
++                Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', formatted)));
+     }
+ 
+     private void handleDiscordCommand(MessageReceivedEvent event, String command) {
+         Member member = event.getMember();
+-        if (member == null && event.isFromGuild()) return;
+-
+-        // /players
+-        if (command.equalsIgnoreCase("/players") || command.toLowerCase().startsWith("/players ")) {
+-            String playersList = Bukkit.getOnlinePlayers().stream()
+-                    .map(Player::getName)
+-                    .collect(Collectors.joining(", "));
+-
+-            String format = plugin.getConfig().getString("players-format", "📊 **Online Players ({online}/{max}):**\n`{list}`");
+-            String noPlayers = plugin.getConfig().getString("no-players", "Nobody is online");
+-            String finalList = playersList.isEmpty() ? noPlayers : playersList;
+-
+-            String message = format
+-                    .replace("{online}", String.valueOf(Bukkit.getOnlinePlayers().size()))
+-                    .replace("{max}", String.valueOf(Bukkit.getMaxPlayers()))
+-                    .replace("{list}", finalList);
+-
+-            event.getChannel().sendMessage(message).queue();
++        if (!event.isFromGuild() || member == null) return;
++
++        String lower = command.toLowerCase(Locale.ROOT);
++        if (lower.equals("/players") || lower.startsWith("/players ")) {
++            Sched.runGlobal(plugin, () -> {
++                String playersList = Bukkit.getOnlinePlayers().stream()
++                        .map(Player::getName)
++                        .collect(Collectors.joining(", "));
++                String format = plugin.getConfig().getString("players-format", "**Online Players ({online}/{max}):**\n`{list}`");
++                String noPlayers = plugin.getConfig().getString("no-players", "Nobody is online");
++                String finalList = playersList.isEmpty() ? noPlayers : playersList;
++                String message = format
++                        .replace("{online}", String.valueOf(Bukkit.getOnlinePlayers().size()))
++                        .replace("{max}", String.valueOf(Bukkit.getMaxPlayers()))
++                        .replace("{list}", finalList);
++                event.getChannel().sendMessage(message).setAllowedMentions(Collections.emptyList()).queue();
++            });
+             return;
+         }
+ 
+-        // /tps
+-        if (command.equalsIgnoreCase("/tps") || command.toLowerCase().startsWith("/tps ")) {
+-            if (plugin.essentials == null) {
++        if (lower.equals("/tps") || lower.startsWith("/tps ")) {
++            if (FlorestDiscordPro.essentials == null) {
+                 event.getChannel().sendMessage("EssentialsX не найден!").queue();
+                 return;
+             }
+-            double currentTps = plugin.essentials.getTimer().getAverageTPS();
+-            long maxMemory = runtime.maxMemory() / 1024 / 1024;
+-            long freeMemory = runtime.freeMemory() / 1024 / 1024;
+-            long usedMemory = maxMemory - freeMemory;
+-
+-            String msg = plugin.getConfig().getString("tps_message",
+-                            "TPS: **{tps}** | RAM: **{ram_usage}/{ram_maximum} MB**")
+-                    .replace("{tps}", String.format("%.2f", currentTps))
+-                    .replace("{ram_usage}", String.valueOf(usedMemory))
+-                    .replace("{ram_maximum}", String.valueOf(maxMemory));
+-
+-            event.getChannel().sendMessage(msg).queue();
++            Sched.runGlobal(plugin, () -> {
++                double currentTps = FlorestDiscordPro.essentials.getTimer().getAverageTPS();
++                Runtime rt = Runtime.getRuntime();
++                long maxMemory = rt.maxMemory() / 1024 / 1024;
++                long usedMemory = (rt.totalMemory() - rt.freeMemory()) / 1024 / 1024;
++                String msg = plugin.getConfig().getString("tps_message",
++                                "TPS: **{tps}** | RAM: **{ram_usage}/{ram_maximum} MB**")
++                        .replace("{tps}", String.format(Locale.ROOT, "%.2f", currentTps))
++                        .replace("{ram_usage}", String.valueOf(usedMemory))
++                        .replace("{ram_maximum}", String.valueOf(maxMemory));
++                event.getChannel().sendMessage(msg).setAllowedMentions(Collections.emptyList()).queue();
++            });
+             return;
+         }
+ 
+-        // /stats
+-        // /stats
+-        if (command.toLowerCase().startsWith("/stats")) {
++        if (lower.equals("/stats") || lower.startsWith("/stats ")) {
+             String[] parts = command.split("\\s+", 2);
+             String arg = parts.length > 1 ? parts[1] : null;
+-
+-            // Для группового канала — ephemeral (видит только автор)
+-            // Для ЛС — обычное сообщение (ephemeral в ЛС не имеет смысла)
+-            boolean ephemeral = event.isFromGuild();
+-
+-            sendStats(event, arg, event.getAuthor(), ephemeral);
++            sendStats(event, arg, event.getAuthor());
+             return;
+         }
+ 
+-        // Остальные команды
+-        if (!plugin.getConfig().getBoolean("commands.enabled", true)) return;
++        if (!plugin.getConfig().getBoolean("commands.enabled", false)) return;
+ 
+-        if (plugin.getConfig().getBoolean("commands.require_role", false)) {
+-            String adminRoleId = plugin.getConfig().getString("commands.admin_role_id");
+-            boolean hasRole = member != null && member.getRoles().stream()
+-                    .anyMatch(role -> role.getId().equals(adminRoleId));
++        if (!isAuthorizedAdmin(member)) {
++            String noPermMsg = plugin.getConfig().getString("commands.no_permission", "{user}, нет прав!")
++                    .replace("{user}", event.getAuthor().getAsMention());
++            event.getChannel().sendMessage(noPermMsg).queue();
++            return;
++        }
+ 
+-            if (!hasRole && !plugin.getConfig().getStringList("commands.plus_admin").contains(member.getId())
+-                    && !member.hasPermission(Permission.ADMINISTRATOR)) {
+-                String noPermMsg = plugin.getConfig().getString("commands.no_permission", "{user}, нет прав!")
+-                        .replace("{user}", event.getAuthor().getAsMention());
+-                event.getChannel().sendMessage(noPermMsg).queue();
+-                return;
++        List<String> invoked = extractNormalizedCommands(command);
++        if (invoked.isEmpty()) return;
++
++        Set<String> whitelist = normalizeCommandSet(plugin.getConfig().getStringList("commands.whitelist"));
++        if (!whitelist.isEmpty() && !whitelist.contains("all") && !whitelist.contains("*")) {
++            for (String cmd : invoked) {
++                if (!whitelist.contains(cmd)) {
++                    String bannedMsg = plugin.getConfig().getString("commands.command_banned", "Эта команда не разрешена.")
++                            .replace("{user}", event.getAuthor().getAsMention());
++                    event.getChannel().sendMessage(bannedMsg).queue();
++                    return;
++                }
+             }
+         }
+ 
+-        String baseCommand = command.split(" ")[0].toLowerCase();
+-        List<String> blacklist = plugin.getConfig().getStringList("commands.blacklist");
+-        if (blacklist.contains(baseCommand) || blacklist.contains("all")) {
+-            event.getChannel().sendMessage("🚫 Эта команда запрещена в конфиге.").queue();
++        Set<String> blacklist = normalizeCommandSet(plugin.getConfig().getStringList("commands.blacklist"));
++        if (blacklist.contains("all")) {
++            event.getChannel().sendMessage("Выполнение команд запрещено в конфиге.").queue();
+             return;
+         }
++        for (String cmd : invoked) {
++            if (blacklist.contains(cmd)) {
++                String bannedMsg = plugin.getConfig().getString("commands.command_banned", "Эта команда запрещена в конфиге.")
++                        .replace("{user}", event.getAuthor().getAsMention());
++                event.getChannel().sendMessage(bannedMsg).queue();
++                return;
++            }
++        }
+ 
+-        String cleanCommand = command.substring(1);
+-        Bukkit.getScheduler().runTask(plugin, () -> {
++        String cleanCommand = command.substring(1).trim();
++        if (cleanCommand.isEmpty()) return;
++        Sched.runGlobal(plugin, () -> {
+             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cleanCommand);
+-            event.getChannel().sendMessage("✅ Команда `" + cleanCommand + "` отправлена в консоль.").queue();
++            event.getChannel().sendMessage("Команда `" + cleanCommand + "` отправлена в консоль.")
++                    .setAllowedMentions(Collections.emptyList()).queue();
+         });
+     }
+ 
+-    /**
+-     * /stats — полностью портировано из Telegram-версии
+-     */
+-    /**
+-     * /stats — отправка Embed-сообщения.
+-     * ephemeral = true → видит только автор команды (только в guild-каналах).
+-     */
+-    private void sendStats(MessageReceivedEvent event,
+-                           String usernameArg,
+-                           User author,
+-                           boolean ephemeral) {
++    private boolean isAuthorizedAdmin(Member member) {
++        String adminRoleId = plugin.getConfig().getString("commands.admin_role_id", "");
++        boolean hasRole = adminRoleId != null
++                && !adminRoleId.isBlank()
++                && !PLACEHOLDER_ID.equals(adminRoleId.trim())
++                && member.getRoles().stream().anyMatch(role -> role.getId().equals(adminRoleId.trim()));
++
++        List<String> plusAdmins = plugin.getConfig().getStringList("commands.plus_admin");
++        boolean isPlusAdmin = false;
++        for (String id : plusAdmins) {
++            if (id != null && !id.isBlank() && !PLACEHOLDER_ID.equals(id.trim()) && id.trim().equals(member.getId())) {
++                isPlusAdmin = true;
++                break;
++            }
++        }
++
++        return hasRole || isPlusAdmin || member.hasPermission(Permission.ADMINISTRATOR);
++    }
++
++    private static Set<String> normalizeCommandSet(List<String> rawList) {
++        Set<String> set = new HashSet<>();
++        for (String entry : rawList) {
++            if (entry == null) continue;
++            String norm = normalizeSingleCommand(entry);
++            if (!norm.isEmpty()) {
++                set.add(norm);
++            }
++        }
++        return set;
++    }
+ 
++    private static List<String> extractNormalizedCommands(String rawCommand) {
++        String trimmed = rawCommand.trim();
++        if (trimmed.startsWith("/")) {
++            trimmed = trimmed.substring(1).trim();
++        }
++        if (trimmed.isEmpty()) return List.of();
++
++        String[] tokens = trimmed.split("\\s+");
++        List<String> commands = new ArrayList<>();
++        String root = normalizeSingleCommand(tokens[0]);
++        if (!root.isEmpty()) {
++            commands.add(root);
++        }
++
++        if ("execute".equals(root)) {
++            for (int i = 1; i < tokens.length - 1; i++) {
++                if ("run".equalsIgnoreCase(tokens[i])) {
++                    String nested = normalizeSingleCommand(tokens[i + 1]);
++                    if (!nested.isEmpty()) {
++                        commands.add(nested);
++                    }
++                    break;
++                }
++            }
++        }
++        return commands;
++    }
++
++    private static String normalizeSingleCommand(String token) {
++        String s = token.trim().toLowerCase(Locale.ROOT);
++        while (s.startsWith("/")) {
++            s = s.substring(1);
++        }
++        int space = s.indexOf(' ');
++        if (space >= 0) {
++            s = s.substring(0, space);
++        }
++        int colon = s.indexOf(':');
++        if (colon >= 0) {
++            s = s.substring(colon + 1);
++        }
++        return s;
++    }
++
++    private void sendStats(MessageReceivedEvent event, String usernameArg, User author) {
+         if (!plugin.getConfig().getBoolean("stats_enabled", true)) {
+-            reply(event, ephemeral, "❌ /stats отключён в конфиге.");
++            event.getChannel().sendMessage("/stats отключён в конфиге.").queue();
+             return;
+         }
+ 
+         if (usernameArg == null || usernameArg.isBlank()) {
+-            reply(event, ephemeral, "ℹ️ Использование: `/stats <nickname>`");
++            event.getChannel().sendMessage("Использование: `/stats <nickname>`").queue();
+             return;
+         }
+ 
+         String targetName = usernameArg.trim();
+-
+-        // --- Проверка базы 2FA ---
+-        TwoFactorDatabase.TwoFactorData dbData =
+-                plugin.getTwoFactorDatabase().getByUsername(targetName);
++        TwoFactorDatabase.TwoFactorData dbData = plugin.getTwoFactorDatabase().getByUsername(targetName);
+ 
+         if (dbData == null) {
+             String notFound = plugin.getConfig().getString("stats_player_not_found",
+-                            "❌ Игрок {player} не найден в базе 2FA!")
++                            "Игрок {player} не найден в базе 2FA!")
+                     .replace("{player}", targetName);
+-            reply(event, ephemeral, notFound);
++            event.getChannel().sendMessage(notFound).setAllowedMentions(Collections.emptyList()).queue();
+             return;
+         }
+ 
+         if (!dbData.enabled || dbData.telegramId == null) {
+             String notLinked = plugin.getConfig().getString("stats_not_linked",
+-                            "❌ Игрок {player} не привязал Discord. Статистика недоступна.")
++                            "Игрок {player} не привязал Discord. Статистика недоступна.")
+                     .replace("{player}", targetName);
+-            reply(event, ephemeral, notLinked);
++            event.getChannel().sendMessage(notLinked).setAllowedMentions(Collections.emptyList()).queue();
+             return;
+         }
+ 
+-        // --- Проверка владельца ---
+-        boolean isOwner = dbData.telegramId.equalsIgnoreCase(author.getName())
+-                || dbData.telegramId.equals(author.getId());
+-
+-        if (ephemeral && !isOwner) {
+-            reply(event, ephemeral, "❌ Это не твой аккаунт.");
++        if (!dbData.telegramId.equals(author.getId())) {
++            event.getChannel().sendMessage("Это не твой аккаунт.").queue();
+             return;
+         }
+ 
+-        // --- Сбор данных ---
+-        Player online = Bukkit.getPlayerExact(targetName);
+-        boolean isOnline = online != null && online.isOnline();
++        Sched.runGlobal(plugin, () -> {
++            Player online = Bukkit.getPlayerExact(dbData.username);
++            boolean isOnline = online != null && online.isOnline();
++            if (isOnline) {
++                Sched.runAtEntity(plugin, online, () -> buildAndSendStatsEmbed(event, author, dbData.username, online, true));
++            } else {
++                buildAndSendStatsEmbed(event, author, dbData.username, null, false);
++            }
++        });
++    }
+ 
++    private void buildAndSendStatsEmbed(MessageReceivedEvent event, User author,
++                                        String targetName, Player online, boolean isOnline) {
+         String statusEmoji = isOnline ? "🟢" : "🔴";
+-        String statusText  = isOnline ? "Online" : "Offline";
+-
+-        String lastIp = "unknown";
+-        if (plugin.essentials != null) {
+-            try {
+-                com.earth2me.essentials.User essUser =
+-                        plugin.essentials.getUserMap().getUser(targetName);
+-                if (essUser != null) {
+-                    String ip = essUser.getLastLoginAddress();
+-                    if (ip != null && !ip.isEmpty()) lastIp = ip;
+-                }
+-            } catch (Exception e) {
+-                plugin.getLogger().warning("Failed to fetch IP from Essentials: " + e.getMessage());
+-            }
+-        }
++        String statusText = isOnline ? "Online" : "Offline";
+ 
+-        // --- Плейсхолдеры ---
+-        String kills   = parseStatPlaceholder(online, "stats_placeholder_kills",   "%statistic_player_kills%");
+-        String deaths  = parseStatPlaceholder(online, "stats_placeholder_deaths",  "%statistic_deaths%");
+-        String money   = parseStatPlaceholder(online, "stats_placeholder_money",   "%vault_eco_balance_formatted%");
++        String kills = parseStatPlaceholder(online, "stats_placeholder_kills", "%statistic_player_kills%");
++        String deaths = parseStatPlaceholder(online, "stats_placeholder_deaths", "%statistic_deaths%");
++        String money = parseStatPlaceholder(online, "stats_placeholder_money", "%vault_eco_balance_formatted%");
+         String session = parseStatPlaceholder(online, "stats_placeholder_session", "%playtime_current_formatted%");
+-        String total   = parseStatPlaceholder(online, "stats_placeholder_total",   "%playtime_total_formatted%");
++        String total = parseStatPlaceholder(online, "stats_placeholder_total", "%playtime_total_formatted%");
+ 
+-        // --- Формирование Embed ---
+         String title = plugin.getConfig()
+-                .getString("stats_embed_title", "📊 Stats for {player}")
++                .getString("stats_embed_title", "Stats for {player}")
+                 .replace("{player}", targetName);
+ 
+         String description = plugin.getConfig().getString("stats_embed_description",
+-                        "{status_emoji} **{status}** · Last IP: `{last_ip}`")
++                        "{status_emoji} **{status}**")
+                 .replace("{status_emoji}", statusEmoji)
+                 .replace("{status}", statusText)
+-                .replace("{last_ip}", lastIp)
++                .replace("{last_ip}", "hidden")
+                 .replace("{player}", targetName);
+ 
+-        var embed = new net.dv8tion.jda.api.EmbedBuilder()
++        var embed = new EmbedBuilder()
+                 .setTitle(title)
+                 .setDescription(description)
+                 .setColor(isOnline
+-                        ? java.awt.Color.decode(plugin.getConfig().getString("stats_embed_color_online",  "#57F287"))
+-                        : java.awt.Color.decode(plugin.getConfig().getString("stats_embed_color_offline", "#ED4245")))
++                        ? Color.decode(plugin.getConfig().getString("stats_embed_color_online", "#57F287"))
++                        : Color.decode(plugin.getConfig().getString("stats_embed_color_offline", "#ED4245")))
+                 .setThumbnail("https://mc-heads.net/avatar/" + targetName + "/128")
+-                .addField("⚔️ Kills",   kills,  true)
+-                .addField("💀 Deaths",  deaths, true)
+-                .addField("💰 Money",   money,  true)
+-                .addField("🕐 Session", session, true)
+-                .addField("⏱️ Total",   total,   true)
+-                .setFooter("Requested by " + author.getName(),
+-                        author.getEffectiveAvatarUrl());
+-
+-        // --- Отправка ---
+-        sendEmbed(event, ephemeral, embed.build());
++                .addField("Kills", kills, true)
++                .addField("Deaths", deaths, true)
++                .addField("Money", money, true)
++                .addField("Session", session, true)
++                .addField("Total", total, true)
++                .setFooter("Requested by " + author.getName(), author.getEffectiveAvatarUrl());
++
++        event.getChannel().sendMessageEmbeds(embed.build()).queue();
+     }
+ 
+-    /** Безопасный парсинг PlaceholderAPI */
+     private String parseStatPlaceholder(Player onlinePlayer, String configKey, String def) {
+         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null) return "0";
+         String placeholder = plugin.getConfig().getString(configKey, def);
+@@ -408,69 +481,11 @@ public class DiscordListener extends ListenerAdapter {
+         try {
+             if (onlinePlayer != null) {
+                 return me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(onlinePlayer, placeholder);
+-            } else {
+-                return me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(
+-                        (org.bukkit.OfflinePlayer) null, placeholder);
+-            }
+-        } catch (Exception e) {
+-            return "0";
+-        }
+-    }
+-
+-    /** Текстовый ответ (ephemeral или обычный) */
+-    private void reply(MessageReceivedEvent event, boolean ephemeral, String text) {
+-        if (ephemeral) {
+-            event.getChannel().sendMessage(text)
+-                    .queue();
+-        } else {
+-            event.getChannel().sendMessage(text).queue();
+-        }
+-    }
+-
+-    /** Embed-ответ (ephemeral или обычный) */
+-    private void sendEmbed(MessageReceivedEvent event, boolean ephemeral, net.dv8tion.jda.api.entities.MessageEmbed embed) {
+-        if (ephemeral) {
+-            event.getChannel().sendMessageEmbeds(embed)
+-                    .queue();
+-        } else {
+-            event.getChannel().sendMessageEmbeds(embed).queue();
+-        }
+-    }
+-
+-    private String resolveStatsPlaceholders(String text, Player onlinePlayer, String offlineName) {
+-        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null) {
+-            return text
+-                    .replace("{kills}", "0")
+-                    .replace("{deaths}", "0")
+-                    .replace("{money}", "0")
+-                    .replace("{session_time}", "0m")
+-                    .replace("{total_time}", "0m");
+-        }
+-
+-        String phKills = plugin.getConfig().getString("stats_placeholder_kills", "%statistic_player_kills%");
+-        String phDeaths = plugin.getConfig().getString("stats_placeholder_deaths", "%statistic_deaths%");
+-        String phMoney = plugin.getConfig().getString("stats_placeholder_money", "%vault_eco_balance_formatted%");
+-        String phSession = plugin.getConfig().getString("stats_placeholder_session", "%playtime_current_formatted%");
+-        String phTotal = plugin.getConfig().getString("stats_placeholder_total", "%playtime_total_formatted%");
+-
+-        return text
+-                .replace("{kills}", parsePlaceholderSafe(onlinePlayer, phKills))
+-                .replace("{deaths}", parsePlaceholderSafe(onlinePlayer, phDeaths))
+-                .replace("{money}", parsePlaceholderSafe(onlinePlayer, phMoney))
+-                .replace("{session_time}", parsePlaceholderSafe(onlinePlayer, phSession))
+-                .replace("{total_time}", parsePlaceholderSafe(onlinePlayer, phTotal));
+-    }
+-
+-    private String parsePlaceholderSafe(Player onlinePlayer, String placeholder) {
+-        if (placeholder == null || placeholder.isEmpty()) return "0";
+-        try {
+-            if (onlinePlayer != null) {
+-                return me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(onlinePlayer, placeholder);
+-            } else {
+-                return me.clip.placeholderapi.PlaceholderAPI.setPlaceholders((org.bukkit.OfflinePlayer) null, placeholder);
+             }
++            return me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(
++                    (org.bukkit.OfflinePlayer) null, placeholder);
+         } catch (Exception e) {
+             return "0";
+         }
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 6da37281d821d564cabc5b4e2c1b81f2e88535c4 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:32:33 +0300
+Subject: [PATCH 09/18] normalize namespaced commands in command tracker
+
+---
+ .../florestDiscordPro/CommandTracker.java     | 75 ++++++++++++-------
+ 1 file changed, 48 insertions(+), 27 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/CommandTracker.java b/src/main/java/ru/florestdev/florestDiscordPro/CommandTracker.java
+index c38b7a2..0be4dbd 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/CommandTracker.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/CommandTracker.java
+@@ -5,7 +5,10 @@ import org.bukkit.event.EventPriority;
+ import org.bukkit.event.Listener;
+ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+ 
++import java.util.HashSet;
+ import java.util.List;
++import java.util.Locale;
++import java.util.Set;
+ 
+ public class CommandTracker implements Listener {
+ 
+@@ -19,46 +22,64 @@ public class CommandTracker implements Listener {
+ 
+     public void register() {
+         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+-        plugin.getLogger().info("CommandTracker (Discord) успешно зарегистрирован!");
++        plugin.getLogger().info("CommandTracker (Discord) зарегистрирован");
+     }
+ 
+     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+     public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent event) {
+-        // Проверяем, включен ли трекинг вообще
+         if (!plugin.getConfig().getBoolean("command_tracking.enabled", false)) {
+             return;
+         }
+ 
+-        String fullMessage = event.getMessage(); // Например: "/tp player1 100 200"
+-        String baseCommand = fullMessage.split(" ")[0].toLowerCase(); // Извлекаем только "/tp"
++        String fullMessage = event.getMessage();
++        String baseCommand = normalizeCommand(fullMessage);
++        if (baseCommand.isEmpty()) return;
+ 
+-        List<String> whitelist = plugin.getConfig().getStringList("command_tracking.whitelist");
+-        List<String> blacklist = plugin.getConfig().getStringList("command_tracking.blacklist");
++        Set<String> whitelist = normalizeList(plugin.getConfig().getStringList("command_tracking.whitelist"));
++        Set<String> blacklist = normalizeList(plugin.getConfig().getStringList("command_tracking.blacklist"));
+ 
+-        boolean shouldLog = false;
+-
+-        // Логика фильтрации
+-        if (whitelist.contains("all")) {
+-            // Если разрешены все, проверяем, не в черном ли списке конкретная команда
+-            if (!blacklist.contains(baseCommand)) {
+-                shouldLog = true;
+-            }
+-        } else {
+-            // Если "all" нет, логируем только то, что в белом списке
+-            if (whitelist.contains(baseCommand)) {
+-                shouldLog = true;
+-            }
++        if (blacklist.contains(baseCommand)) {
++            return;
+         }
+ 
+-        if (shouldLog) {
+-            String channelId = plugin.getConfig().getString("discord_channel_id");
+-            String format = plugin.getConfig().getString("command_tracking.format", "⚠️ `{user}` использовал команду: `{command}`");
++        boolean shouldLog = whitelist.contains("all") || whitelist.contains(baseCommand);
++        if (!shouldLog) return;
+ 
+-            String message = format
+-                    .replace("{user}", event.getPlayer().getName())
+-                    .replace("{command}", fullMessage);
++        String channelId = plugin.getConfig().getString("discord_channel_id");
++        String format = plugin.getConfig().getString("command_tracking.format", "`{user}` использовал команду: `{command}`");
++
++        String message = format
++                .replace("{user}", event.getPlayer().getName())
++                .replace("{command}", fullMessage);
++
++        methods.sendDiscordMessage(channelId, message);
++    }
+ 
+-            methods.sendDiscordMessage(channelId, message);
++    private static Set<String> normalizeList(List<String> entries) {
++        Set<String> result = new HashSet<>();
++        for (String entry : entries) {
++            if (entry == null) continue;
++            String norm = normalizeCommand(entry);
++            if (!norm.isEmpty()) {
++                result.add(norm);
++            }
++        }
++        return result;
++    }
++
++    private static String normalizeCommand(String raw) {
++        String s = raw.trim().toLowerCase(Locale.ROOT);
++        while (s.startsWith("/")) {
++            s = s.substring(1);
++        }
++        int space = s.indexOf(' ');
++        if (space >= 0) {
++            s = s.substring(0, space);
++        }
++        int colon = s.indexOf(':');
++        if (colon >= 0) {
++            s = s.substring(colon + 1);
+         }
++        return s;
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 6c85460751a8584fcf39225a78cfcb1caa358115 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:32:49 +0300
+Subject: [PATCH 10/18] schedule tps monitor on global region and stop cleanly
+
+---
+ .../florestDiscordPro/TPSListener.java        | 65 ++++++++-----------
+ 1 file changed, 27 insertions(+), 38 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/TPSListener.java b/src/main/java/ru/florestdev/florestDiscordPro/TPSListener.java
+index 8918c01..4e7b671 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/TPSListener.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/TPSListener.java
+@@ -1,23 +1,18 @@
+ package ru.florestdev.florestDiscordPro;
+ 
+-import org.bukkit.Bukkit;
+-import org.bukkit.plugin.Plugin;
+-import org.bukkit.scheduler.BukkitTask;
+-
+-import java.util.ArrayList;
+-import java.util.List;
++import java.util.Deque;
++import java.util.Locale;
++import java.util.concurrent.ConcurrentLinkedDeque;
+ import java.util.logging.Level;
+ 
+ public class TPSListener {
+     private final FlorestDiscordPro plugin;
+     private final Methods methods;
+-    private final List<Long> tickTimes = new ArrayList<>();
+-    private BukkitTask tpsTask;
++    private final Deque<Long> tickTimes = new ConcurrentLinkedDeque<>();
++    private Runnable cancelTask;
+     private long lastMeasurementTime = System.currentTimeMillis();
+     private volatile double currentTPS = 20.0;
+-
+-    // Флаг, чтобы не спамить уведомлениями каждую секунду при лагах
+-    private long lastNotificationSent = 0;
++    private long lastNotificationSent = 0L;
+ 
+     public TPSListener(FlorestDiscordPro plugin) {
+         this.plugin = plugin;
+@@ -25,47 +20,39 @@ public class TPSListener {
+     }
+ 
+     public void startTask() {
+-        if (tpsTask != null && !tpsTask.isCancelled()) {
++        if (cancelTask != null) {
+             return;
+         }
+ 
+-        tpsTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
++        cancelTask = Sched.runGlobalTimer(plugin, () -> {
+             long currentTime = System.currentTimeMillis();
+-
+-            // Добавляем текущее время тика
+-            tickTimes.add(currentTime);
+-
+-            // Оставляем только тики за последнюю секунду
+-            tickTimes.removeIf(tick -> tick < currentTime - 1000);
++            tickTimes.addLast(currentTime);
++            long cutoff = currentTime - 1000L;
++            while (true) {
++                Long head = tickTimes.peekFirst();
++                if (head == null || head >= cutoff) break;
++                tickTimes.pollFirst();
++            }
+ 
+             long interval = currentTime - lastMeasurementTime;
+-
+-            if (interval >= 1000) {
+-                currentTPS = tickTimes.size();
+-
+-                // Ограничиваем сверху, так как тиков не может быть больше 20
+-                if (currentTPS > 20.0) currentTPS = 20.0;
+-
++            if (interval >= 1000L) {
++                currentTPS = Math.min(20.0, tickTimes.size());
+                 int minimum = plugin.getConfig().getInt("tps_min", 15);
+-
+-                // Проверяем просадку и КД на уведомления (например, раз в 5 минут)
+-                if (currentTPS < minimum && (currentTime - lastNotificationSent > 300000)) {
++                if (currentTPS < minimum && (currentTime - lastNotificationSent > 300_000L)) {
+                     sendLaggWarning();
+                     lastNotificationSent = currentTime;
+                 }
+-
+                 lastMeasurementTime = currentTime;
+             }
+-        }, 1L, 1L); // Запуск каждый ТИК для точности
++        }, 1L, 1L);
+ 
+-        plugin.getLogger().log(Level.INFO, "Система отслеживания TPS (Discord) запущена.");
++        plugin.getLogger().log(Level.INFO, "Система отслеживания TPS (Discord) запущена");
+     }
+ 
+     private void sendLaggWarning() {
+         String channelId = plugin.getConfig().getString("discord_channel_id");
+-        String message = plugin.getConfig().getString("message_tps_lagg", "⚠️ На сервере упал TPS: {tps}")
+-                .replace("{tps}", String.format("%.2f", currentTPS));
+-
++        String message = plugin.getConfig().getString("message_tps_lagg", "На сервере упал TPS: {tps}")
++                .replace("{tps}", String.format(Locale.ROOT, "%.2f", currentTPS));
+         methods.sendDiscordMessage(channelId, message);
+     }
+ 
+@@ -74,8 +61,10 @@ public class TPSListener {
+     }
+ 
+     public void stopTask() {
+-        if (tpsTask != null) {
+-            tpsTask.cancel();
++        if (cancelTask != null) {
++            cancelTask.run();
++            cancelTask = null;
+         }
++        tickTimes.clear();
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From a1a3cff7698e6b7e903d2b2d61d1419cf59105fd Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:33:07 +0300
+Subject: [PATCH 11/18] close database and http resources on disable
+
+---
+ .../florestDiscordPro/FlorestDiscordPro.java  | 88 +++++++++++--------
+ 1 file changed, 49 insertions(+), 39 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/FlorestDiscordPro.java b/src/main/java/ru/florestdev/florestDiscordPro/FlorestDiscordPro.java
+index 506d9bd..7936ee2 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/FlorestDiscordPro.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/FlorestDiscordPro.java
+@@ -1,64 +1,67 @@
+ package ru.florestdev.florestDiscordPro;
+ 
+ import com.earth2me.essentials.Essentials;
+-import net.luckperms.api.LuckPerms;
+ import org.bukkit.Bukkit;
+ import org.bukkit.command.PluginCommand;
+-import org.bukkit.plugin.RegisteredServiceProvider;
+ import org.bukkit.plugin.java.JavaPlugin;
+ 
++import java.util.Collections;
+ import java.util.Objects;
++import java.util.concurrent.TimeUnit;
+ 
+ public final class FlorestDiscordPro extends JavaPlugin {
+ 
+     private Methods methods;
+     private DiscordManager discordManager;
++    private TPSListener tpsListener;
+ 
+     public static Essentials essentials;
+ 
+     private TwoFactorDatabase twoFactorDatabase;
+-
+-    public TwoFactorDatabase getTwoFactorDatabase() {return  twoFactorDatabase;}
+-
+     private TwoFactorHandler twoFactorHandler;
+ 
+-    public TwoFactorHandler getTwoFactorHandler() {return  twoFactorHandler;}
+-
+     public static DiscordToTG discordToTG;
+ 
++    public TwoFactorDatabase getTwoFactorDatabase() {
++        return twoFactorDatabase;
++    }
++
++    public TwoFactorHandler getTwoFactorHandler() {
++        return twoFactorHandler;
++    }
++
+     public DiscordToTG getDiscordToTG() {
+         return discordToTG;
+     }
+ 
+     public void updateDiscordToTg(DiscordToTG discordToTG) {
+-        this.discordToTG = discordToTG;
++        FlorestDiscordPro.discordToTG = discordToTG;
+     }
+ 
+     @Override
+     public void onEnable() {
+-        // 1. Сначала сохраняем/грузим конфиг
+         saveDefaultConfig();
+ 
+-        // 2. Инициализация менеджеров
+         this.methods = new Methods(this);
+         String token = getConfig().getString("discord_bot_token");
+ 
+-        if (token == null || token.isEmpty() || token.equals("your-token-here")) {
++        if (token == null || token.isEmpty() || "your-token-here".equals(token)) {
+             getLogger().severe("Токен Discord не указан в конфиге! Плагин выключается.");
+             getServer().getPluginManager().disablePlugin(this);
+             return;
+         }
+ 
+-
+         this.twoFactorDatabase = new TwoFactorDatabase(this);
++        if (!isEnabled()) return;
++
+         this.twoFactorHandler = new TwoFactorHandler(this);
+-        // Запускаем Дискорд бота и сохраняем в поле класса
+         this.discordManager = new DiscordManager(this, token);
+-        this.discordManager.start();
+ 
+-        Objects.requireNonNull(getCommand("2fa")).setExecutor(new TwoFactorCommand(this));
++        PluginCommand twoFaCmd = getCommand("2fa");
++        if (twoFaCmd != null) {
++            twoFaCmd.setExecutor(new TwoFactorCommand(this));
++        }
+ 
+-        // 3. Регистрация событий и команд
+         getServer().getPluginManager().registerEvents(new ChatListener(this, methods), this);
+ 
+         PlayerTracker tracker = new PlayerTracker(this, methods);
+@@ -68,7 +71,6 @@ public final class FlorestDiscordPro extends JavaPlugin {
+             new CommandTracker(this, methods).register();
+         }
+ 
+-        // Регистрация новой команды /florestdiscord (из твоего нового plugin.yml)
+         PluginCommand mainCommand = getCommand("florestdiscord");
+         if (mainCommand != null) {
+             mainCommand.setExecutor(new CommandHandler(this, methods));
+@@ -79,56 +81,64 @@ public final class FlorestDiscordPro extends JavaPlugin {
+         }
+ 
+         if (getConfig().getBoolean("enable_tps_tracking")) {
+-            TPSListener tpsListener = new TPSListener(this);
+-            tpsListener.startTask();
++            this.tpsListener = new TPSListener(this);
++            this.tpsListener.startTask();
+         }
+ 
+-        // 4. Проверка LuckPerms
+-        if (getConfig().getBoolean("support_prefix")) {
+-            if (getServer().getPluginManager().getPlugin("LuckPerms") == null) {
+-                getLogger().warning("LuckPerms не найден! Функция префиксов будет работать некорректно.");
+-            }
++        if (getConfig().getBoolean("support_prefix")
++                && getServer().getPluginManager().getPlugin("LuckPerms") == null) {
++            getLogger().warning("LuckPerms не найден, префиксы не будут отображаться.");
+         }
+ 
+-        // Интеграция с тг
+         getServer().getPluginManager().registerEvents(new ServerStarted(this), this);
+-
+         essentials = (Essentials) Bukkit.getPluginManager().getPlugin("Essentials");
+ 
+-        // 5. Сообщение о запуске (теперь через методы Discord)
+         String channelId = getConfig().getString("discord_channel_id");
+         String startMsg = getConfig().getString("hello_message");
+-        methods.sendDiscordMessage(channelId, startMsg);
++        Sched.runAsync(this, () -> {
++            discordManager.start();
++            methods.sendDiscordMessage(channelId, startMsg);
++        });
+ 
+-        getLogger().info("FlorestDiscordPRO успешно запущен и готов к работе!");
++        getLogger().info("FlorestDiscordPRO запущен");
+     }
+ 
+     @Override
+     public void onDisable() {
++        if (tpsListener != null) {
++            tpsListener.stopTask();
++        }
++
+         if (discordManager != null && discordManager.getJda() != null) {
+             String channelId = getConfig().getString("discord_channel_id");
+-            String byeMsg = getConfig().getString("goodbye_message", "🛑 Сервер выключен!")
++            String byeMsg = getConfig().getString("goodbye_message", "Сервер выключен.")
+                     .replace("{was_players}", String.valueOf(getServer().getOnlinePlayers().size()));
+ 
+             try {
+-                var channel = discordManager.getJda().getTextChannelById(channelId);
+-                if (channel != null) {
+-                    // КЛЮЧЕВОЙ МОМЕНТ: .complete() вместо .queue()
+-                    // Это заставит текущий поток ждать завершения отправки
+-                    channel.sendMessage(byeMsg).complete();
++                var channel = channelId != null ? discordManager.getJda().getTextChannelById(channelId) : null;
++                if (channel != null && byeMsg != null && !byeMsg.isEmpty()) {
++                    channel.sendMessage(byeMsg)
++                            .setAllowedMentions(Collections.emptyList())
++                            .submit()
++                            .get(3, TimeUnit.SECONDS);
+                 }
+             } catch (Exception e) {
+                 getLogger().warning("Не удалось отправить сообщение при выключении: " + e.getMessage());
+             }
+ 
+-            // Останавливаем бота аккуратно
+             discordManager.stop();
+         }
+ 
+-        getLogger().info("FlorestDiscordPRO выключен. Пока-пока!");
++        if (twoFactorDatabase != null) {
++            twoFactorDatabase.close();
++        }
++        if (methods != null) {
++            methods.close();
++        }
++
++        getLogger().info("FlorestDiscordPRO выключен");
+     }
+ 
+-    // Геттеры, чтобы другие классы могли достучаться до менеджеров
+     public DiscordManager getDiscordManager() {
+         return discordManager;
+     }
+@@ -136,4 +146,4 @@ public final class FlorestDiscordPro extends JavaPlugin {
+     public Methods getMethods() {
+         return methods;
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 7f3af57941af8e2dc15850c22fc7f171a0e10b93 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:33:24 +0300
+Subject: [PATCH 12/18] rename sched helper to teleportAsync
+
+---
+ src/main/java/ru/florestdev/florestDiscordPro/Sched.java        | 2 +-
+ .../java/ru/florestdev/florestDiscordPro/TwoFactorHandler.java  | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/Sched.java b/src/main/java/ru/florestdev/florestDiscordPro/Sched.java
+index 51ef51f..5a6fb52 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/Sched.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/Sched.java
+@@ -142,7 +142,7 @@ public final class Sched {
+         return cancelHandle;
+     }
+ 
+-    public static void teleport(Entity entity, Location loc) {
++    public static void teleportAsync(Entity entity, Location loc) {
+         PaperLib.teleportAsync(entity, loc);
+     }
+ 
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorHandler.java b/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorHandler.java
+index a64b571..6e685b7 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorHandler.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorHandler.java
+@@ -73,7 +73,7 @@ public class TwoFactorHandler implements Listener {
+             if (freezeLoc == null || freezeLoc.getWorld() == null) return;
+             if (!p.getWorld().equals(freezeLoc.getWorld()) || p.getLocation().distanceSquared(freezeLoc) > 0.25) {
+                 internalTeleports.add(uuid);
+-                Sched.teleport(p, freezeLoc);
++                Sched.teleportAsync(p, freezeLoc);
+             }
+         }, 5L, 5L);
+         freezeTasks.put(uuid, task);
+-- 
+2.56.1.windows.1
+
+
+From e3ddf64a0f2e9f98d8371cc4f8bd83daca22bc23 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:56:04 +0300
+Subject: [PATCH 13/18] relocate hikari and paperlib and scope telegram
+ dependency as provided
+
+---
+ pom.xml | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/pom.xml b/pom.xml
+index a79e4dd..4bfa6a3 100644
+--- a/pom.xml
++++ b/pom.xml
+@@ -32,6 +32,18 @@
+                 <groupId>org.apache.maven.plugins</groupId>
+                 <artifactId>maven-shade-plugin</artifactId>
+                 <version>3.5.3</version>
++                <configuration>
++                    <relocations>
++                        <relocation>
++                            <pattern>com.zaxxer.hikari</pattern>
++                            <shadedPattern>ru.florestdev.florestDiscordPro.libs.hikari</shadedPattern>
++                        </relocation>
++                        <relocation>
++                            <pattern>io.papermc.lib</pattern>
++                            <shadedPattern>ru.florestdev.florestDiscordPro.libs.paperlib</shadedPattern>
++                        </relocation>
++                    </relocations>
++                </configuration>
+                 <executions>
+                     <execution>
+                         <phase>package</phase>
+@@ -148,6 +160,7 @@
+             <groupId>com.github.florestdev</groupId>
+             <artifactId>floresttelegramprominecraft</artifactId>
+             <version>14.0-stable</version>
++            <scope>provided</scope>
+         </dependency>
+     </dependencies>
+ </project>
+-- 
+2.56.1.windows.1
+
+
+From 4539580959dcd2a4bc83a4a3c41a9431f9ab237d Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:56:04 +0300
+Subject: [PATCH 14/18] require explicit command whitelist and strip admin
+ fallback
+
+---
+ .../florestDiscordPro/DiscordListener.java           | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/DiscordListener.java b/src/main/java/ru/florestdev/florestDiscordPro/DiscordListener.java
+index f3b88b3..7d70a0b 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/DiscordListener.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/DiscordListener.java
+@@ -280,7 +280,13 @@ public class DiscordListener extends ListenerAdapter {
+         if (invoked.isEmpty()) return;
+ 
+         Set<String> whitelist = normalizeCommandSet(plugin.getConfig().getStringList("commands.whitelist"));
+-        if (!whitelist.isEmpty() && !whitelist.contains("all") && !whitelist.contains("*")) {
++        if (whitelist.isEmpty()) {
++            String bannedMsg = plugin.getConfig().getString("commands.command_banned", "Эта команда не разрешена.")
++                    .replace("{user}", event.getAuthor().getAsMention());
++            event.getChannel().sendMessage(bannedMsg).queue();
++            return;
++        }
++        if (!whitelist.contains("all") && !whitelist.contains("*")) {
+             for (String cmd : invoked) {
+                 if (!whitelist.contains(cmd)) {
+                     String bannedMsg = plugin.getConfig().getString("commands.command_banned", "Эта команда не разрешена.")
+@@ -330,7 +336,7 @@ public class DiscordListener extends ListenerAdapter {
+             }
+         }
+ 
+-        return hasRole || isPlusAdmin || member.hasPermission(Permission.ADMINISTRATOR);
++        return hasRole || isPlusAdmin;
+     }
+ 
+     private static Set<String> normalizeCommandSet(List<String> rawList) {
+@@ -437,7 +443,7 @@ public class DiscordListener extends ListenerAdapter {
+ 
+     private void buildAndSendStatsEmbed(MessageReceivedEvent event, User author,
+                                         String targetName, Player online, boolean isOnline) {
+-        String statusEmoji = isOnline ? "🟢" : "🔴";
++        String statusEmoji = isOnline ? "[ON]" : "[OFF]";
+         String statusText = isOnline ? "Online" : "Offline";
+ 
+         String kills = parseStatPlaceholder(online, "stats_placeholder_kills", "%statistic_player_kills%");
+-- 
+2.56.1.windows.1
+
+
+From 0db9491b1d65e24b08f8e4c004e5c9b4ed1350ed Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:56:04 +0300
+Subject: [PATCH 15/18] prefer uuid lookup when saving twofa rows
+
+---
+ .../florestDiscordPro/TwoFactorDatabase.java  | 39 ++++++++++++++-----
+ 1 file changed, 29 insertions(+), 10 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorDatabase.java b/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorDatabase.java
+index 9a6b020..7b71749 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorDatabase.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/TwoFactorDatabase.java
+@@ -93,7 +93,12 @@ public class TwoFactorDatabase {
+     }
+ 
+     public void saveOrUpdate(UUID uuid, String username, String discordId, String code, long expires, boolean enabled) {
+-        String sql = """
++        String updateByUuidSql = """
++            UPDATE twofa
++            SET username = ?, telegram_id = ?, code = ?, code_expires = ?, enabled = ?, attempts = 0, last_attempt = 0
++            WHERE uuid = ?
++        """;
++        String insertSql = """
+             INSERT INTO twofa (uuid, username, telegram_id, code, code_expires, enabled, attempts, last_attempt)
+             VALUES (?, ?, ?, ?, ?, ?, 0, 0)
+             ON CONFLICT(username) DO UPDATE SET
+@@ -106,15 +111,29 @@ public class TwoFactorDatabase {
+                 last_attempt = 0
+         """;
+ 
+-        try (Connection conn = dataSource.getConnection();
+-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+-            pstmt.setString(1, uuid != null ? uuid.toString() : null);
+-            pstmt.setString(2, username);
+-            pstmt.setString(3, discordId);
+-            pstmt.setString(4, code);
+-            pstmt.setLong(5, expires);
+-            pstmt.setBoolean(6, enabled);
+-            pstmt.executeUpdate();
++        try (Connection conn = dataSource.getConnection()) {
++            if (uuid != null) {
++                try (PreparedStatement up = conn.prepareStatement(updateByUuidSql)) {
++                    up.setString(1, username);
++                    up.setString(2, discordId);
++                    up.setString(3, code);
++                    up.setLong(4, expires);
++                    up.setBoolean(5, enabled);
++                    up.setString(6, uuid.toString());
++                    if (up.executeUpdate() > 0) {
++                        return;
++                    }
++                }
++            }
++            try (PreparedStatement pstmt = conn.prepareStatement(insertSql)) {
++                pstmt.setString(1, uuid != null ? uuid.toString() : null);
++                pstmt.setString(2, username);
++                pstmt.setString(3, discordId);
++                pstmt.setString(4, code);
++                pstmt.setLong(5, expires);
++                pstmt.setBoolean(6, enabled);
++                pstmt.executeUpdate();
++            }
+         } catch (SQLException e) {
+             plugin.getLogger().log(Level.SEVERE, "Ошибка сохранения 2FA данных для " + username, e);
+         }
+-- 
+2.56.1.windows.1
+
+
+From 960893efec92662ed6044d30b4f756fea2793d43 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:56:04 +0300
+Subject: [PATCH 16/18] strip slop comments and emoji from advancement listener
+
+---
+ .../ru/florestdev/florestDiscordPro/AchievementManager.java  | 5 +----
+ 1 file changed, 1 insertion(+), 4 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/AchievementManager.java b/src/main/java/ru/florestdev/florestDiscordPro/AchievementManager.java
+index 4b0ef0b..9bdbcca 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/AchievementManager.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/AchievementManager.java
+@@ -34,7 +34,6 @@ public class AchievementManager implements Listener {
+ 
+     @EventHandler
+     public void onAdvancementDone(PlayerAdvancementDoneEvent event) {
+-        // Пропускаем "рецепты" и прочую невидимую фигню
+         if (event.getAdvancement().getDisplay() == null) return;
+ 
+         Player player = event.getPlayer();
+@@ -43,18 +42,16 @@ public class AchievementManager implements Listener {
+                 .orElse("Unknown Advancement");
+ 
+         String channelId = plugin.getConfig().getString("discord_channel_id");
+-        String message = plugin.getConfig().getString("format_advancements", "🏆 {prefix}{user} получил достижение: {advancement}")
++        String message = plugin.getConfig().getString("format_advancements", "{prefix}{user} получил достижение: {advancement}")
+                 .replace("{user}", player.getName())
+                 .replace("{advancement}", advancementTitle);
+ 
+-        // Обработка префикса через LuckPerms
+         if (plugin.getConfig().getBoolean("support_prefix")) {
+             message = message.replace("{prefix}", getPlayerPrefix(player));
+         } else {
+             message = message.replace("{prefix}", "");
+         }
+ 
+-        // Отправляем в Discord через обновленный метод
+         methods.sendDiscordMessage(channelId, message);
+     }
+ 
+-- 
+2.56.1.windows.1
+
+
+From 15531bfa929eec33cbff55248244d0911060c8b5 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:56:04 +0300
+Subject: [PATCH 17/18] remove noisy comments from discord manager
+
+---
+ .../florestDiscordPro/DiscordManager.java          | 14 ++++++--------
+ 1 file changed, 6 insertions(+), 8 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/DiscordManager.java b/src/main/java/ru/florestdev/florestDiscordPro/DiscordManager.java
+index a435016..2263454 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/DiscordManager.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/DiscordManager.java
+@@ -20,19 +20,17 @@ public class DiscordManager {
+         try {
+             JDABuilder builder = JDABuilder.createDefault(token)
+                     .enableIntents(
+-                            GatewayIntent.GUILD_MESSAGES,      // это для сообщений
+-                            GatewayIntent.MESSAGE_CONTENT,     // это для чтения содержимого сообщений
+-                            GatewayIntent.GUILD_MESSAGE_TYPING,    // 👈 ЭТО ДЛЯ ПЕЧАТИ В СЕРВЕРНЫХ КАНАЛАХ
+-                            GatewayIntent.DIRECT_MESSAGE_TYPING    // 👈 ЭТО ДЛЯ ПЕЧАТИ В ЛС
++                            GatewayIntent.GUILD_MESSAGES,
++                            GatewayIntent.MESSAGE_CONTENT,
++                            GatewayIntent.GUILD_MESSAGE_TYPING,
++                            GatewayIntent.DIRECT_MESSAGE_TYPING
+                     )
+                     .setStatus(OnlineStatus.valueOf(plugin.getConfig().getString("bot_status.status_type", "ONLINE").toUpperCase()))
+                     .setActivity(Activity.playing(plugin.getConfig().getString("bot_status.activity_text", "FlorestWorld").replace("{online}", String.valueOf(plugin.getServer().getOnlinePlayers().size()))))
+-
+-                    // ВОТ ТУТ ГЛАВНОЕ ИЗМЕНЕНИЕ:
+                     .addEventListeners(new DiscordListener((FlorestDiscordPro) plugin));
+ 
+             jda = builder.build();
+-            jda.awaitReady(); // Рекомендую добавить, чтобы бот успел прогрузиться
++            jda.awaitReady();
+             plugin.getLogger().info("FlorestDiscordPRO: Бот успешно авторизован!");
+ 
+         } catch (Exception e) {
+@@ -42,7 +40,7 @@ public class DiscordManager {
+ 
+     public void stop() {
+         if (jda != null) {
+-            jda.shutdownNow(); // Мгновенно выключаем бота при выключении сервера
++            jda.shutdownNow();
+         }
+     }
+ 
+-- 
+2.56.1.windows.1
+
+
+From eab72b157a910f9004fd9d95e8691f4988901fd9 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:56:05 +0300
+Subject: [PATCH 18/18] remove comment noise from chat listener
+
+---
+ .../ru/florestdev/florestDiscordPro/ChatListener.java     | 8 --------
+ 1 file changed, 8 deletions(-)
+
+diff --git a/src/main/java/ru/florestdev/florestDiscordPro/ChatListener.java b/src/main/java/ru/florestdev/florestDiscordPro/ChatListener.java
+index ed200b1..d05ab4d 100644
+--- a/src/main/java/ru/florestdev/florestDiscordPro/ChatListener.java
++++ b/src/main/java/ru/florestdev/florestDiscordPro/ChatListener.java
+@@ -30,13 +30,11 @@ public class ChatListener implements Listener {
+         String message = event.getMessage();
+         Player player = event.getPlayer();
+ 
+-        // 1. Проверка фильтрации (игнор префикса из конфига)
+         String ignorePrefix = plugin.getConfig().getString("restrictions.prefix_ignore_mc", "#");
+         if (message.startsWith(ignorePrefix)) {
+             return;
+         }
+ 
+-        // 2. Формирование сообщения
+         String channelId = plugin.getConfig().getString("discord_channel_id");
+         String format = plugin.getConfig().getString("discord_message_format", "[MC] **{player}**: {message}");
+ 
+@@ -44,14 +42,12 @@ public class ChatListener implements Listener {
+                 .replace("{player}", player.getName())
+                 .replace("{message}", message);
+ 
+-        // 3. Обработка префикса LuckPerms
+         if (plugin.getConfig().getBoolean("support_prefix")) {
+             formattedMessage = formattedMessage.replace("{prefix}", getPlayerPrefix(player));
+         } else {
+             formattedMessage = formattedMessage.replace("{prefix}", "");
+         }
+ 
+-        // 4. Отправка в Discord
+         if (!plugin.getConfig().getBoolean("enable_webhook")) {
+             methods.sendDiscordMessage(channelId, formattedMessage);
+         } else {
+@@ -59,9 +55,6 @@ public class ChatListener implements Listener {
+         }
+     }
+ 
+-    /**
+-     * Получение чистого префикса игрока без кодов форматирования
+-     */
+     private String getPlayerPrefix(Player player) {
+         try {
+             RegisteredServiceProvider<LuckPerms> provider = Bukkit.getServicesManager().getRegistration(LuckPerms.class);
+@@ -80,7 +73,6 @@ public class ChatListener implements Listener {
+ 
+     public static String removeMinecraftFormatting(String text) {
+         if (text == null) return "";
+-        // Удаляем HEX и обычные цветовые коды
+         text = HEX_GRADIENT_PATTERN.matcher(text).replaceAll("");
+         text = MC_FORMAT_PATTERN.matcher(text).replaceAll("");
+         return text;
+-- 
+2.56.1.windows.1
+

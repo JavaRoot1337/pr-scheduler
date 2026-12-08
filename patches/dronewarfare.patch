@@ -1,0 +1,5842 @@
+From 39787722561f16f3dc33a668ac5397591b5caa9a Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:38:34 +0300
+Subject: [PATCH 01/30] restrict drone and gun permissions to op
+
+---
+ src/main/resources/plugin.yml | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/main/resources/plugin.yml b/src/main/resources/plugin.yml
+index 77f54b4..b40536e 100644
+--- a/src/main/resources/plugin.yml
++++ b/src/main/resources/plugin.yml
+@@ -21,7 +21,7 @@ commands:
+ permissions:
+   millitarytheme.drone:
+     description: Использование дронов
+-    default: true
++    default: op
+   millitarytheme.gun:
+     description: Покупка орудий
+-    default: true
+\ No newline at end of file
++    default: op
+\ No newline at end of file
+-- 
+2.56.1.windows.1
+
+
+From e53ea2daf3ee73580f2bf6bdb18bc1b26892d03c Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:38:34 +0300
+Subject: [PATCH 02/30] fail closed when vault economy is unavailable
+
+---
+ .../ru/millitarytheme/EconomyManager.java     | 102 ++++++++++--------
+ 1 file changed, 59 insertions(+), 43 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/EconomyManager.java b/src/main/java/ru/millitarytheme/EconomyManager.java
+index 1dcca6e..fd42af9 100644
+--- a/src/main/java/ru/millitarytheme/EconomyManager.java
++++ b/src/main/java/ru/millitarytheme/EconomyManager.java
+@@ -1,43 +1,59 @@
+-package ru.millitarytheme;
+-
+-import net.milkbowl.vault.economy.Economy;
+-import org.bukkit.Bukkit;
+-import org.bukkit.entity.Player;
+-import org.bukkit.plugin.RegisteredServiceProvider;
+-
+-public class EconomyManager {
+-    private static Economy econ = null;
+-
+-    public static boolean setupEconomy() {
+-        if (Bukkit.getPluginManager().getPlugin("Vault") == null) {
+-            return false;
+-        } else {
+-            RegisteredServiceProvider<Economy> rsp = Bukkit.getServicesManager().getRegistration(Economy.class);
+-            if (rsp == null) {
+-                return false;
+-            } else {
+-                econ = (Economy) rsp.getProvider();
+-                return econ != null;
+-            }
+-        }
+-    }
+-
+-    public static boolean canAfford(Player p, double amount) {
+-        return econ == null ? true : econ.has(p, amount);
+-    }
+-
+-    public static boolean withdraw(Player p, double amount) {
+-        if (econ == null) {
+-            return true;
+-        } else if (econ.has(p, amount)) {
+-            econ.withdrawPlayer(p, amount);
+-            return true;
+-        } else {
+-            return false;
+-        }
+-    }
+-
+-    public static double getBalance(Player p) {
+-        return econ == null ? (double) 0.0F : econ.getBalance(p);
+-    }
+-}
+\ No newline at end of file
++package ru.millitarytheme;
++
++import net.milkbowl.vault.economy.Economy;
++import net.milkbowl.vault.economy.EconomyResponse;
++import org.bukkit.Bukkit;
++import org.bukkit.entity.Player;
++import org.bukkit.plugin.RegisteredServiceProvider;
++
++public class EconomyManager {
++    private static Economy econ = null;
++
++    public static boolean setupEconomy() {
++        if (Bukkit.getPluginManager().getPlugin("Vault") == null) {
++            econ = null;
++            return false;
++        }
++        RegisteredServiceProvider<Economy> rsp = Bukkit.getServicesManager().getRegistration(Economy.class);
++        if (rsp == null) {
++            econ = null;
++            return false;
++        }
++        econ = rsp.getProvider();
++        return econ != null;
++    }
++
++    public static boolean isReady() {
++        return econ != null;
++    }
++
++    public static boolean canAfford(Player p, double amount) {
++        if (econ == null || p == null || amount < 0 || Double.isNaN(amount) || Double.isInfinite(amount)) {
++            return false;
++        }
++        return econ.has(p, amount);
++    }
++
++    public static boolean withdraw(Player p, double amount) {
++        if (econ == null || p == null || amount < 0 || Double.isNaN(amount) || Double.isInfinite(amount)) {
++            return false;
++        }
++        if (!econ.has(p, amount)) {
++            return false;
++        }
++        EconomyResponse resp = econ.withdrawPlayer(p, amount);
++        return resp != null && resp.transactionSuccess();
++    }
++
++    public static boolean deposit(Player p, double amount) {
++        if (econ == null || p == null || amount <= 0 || Double.isNaN(amount) || Double.isInfinite(amount)) {
++            return false;
++        }
++        EconomyResponse resp = econ.depositPlayer(p, amount);
++        return resp != null && resp.transactionSuccess();
++    }
++
++    public static double getBalance(Player p) {
++        return (econ == null || p == null) ? 0.0 : econ.getBalance(p);
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From f8dbabfe9b96bc10d3e16529828a9ff55bc18f44 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:39:01 +0300
+Subject: [PATCH 03/30] guard geyser api lookup when plugin is absent
+
+---
+ .../ru/millitarytheme/InstallRPOnConnect.java | 61 +++++++++++--------
+ 1 file changed, 36 insertions(+), 25 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/InstallRPOnConnect.java b/src/main/java/ru/millitarytheme/InstallRPOnConnect.java
+index 53ba590..7088c89 100644
+--- a/src/main/java/ru/millitarytheme/InstallRPOnConnect.java
++++ b/src/main/java/ru/millitarytheme/InstallRPOnConnect.java
+@@ -1,25 +1,36 @@
+-package ru.millitarytheme;
+-
+-import org.bukkit.entity.Player;
+-import org.bukkit.event.EventHandler;
+-import org.bukkit.event.Listener;
+-import org.bukkit.event.player.PlayerJoinEvent;
+-import org.geysermc.geyser.api.GeyserApi;
+-
+-
+-// Installing Resource-Pack on connect.
+-public class InstallRPOnConnect implements Listener {
+-
+-    @EventHandler
+-    public void onJoin(PlayerJoinEvent event) {
+-        Player player = event.getPlayer();
+-        GeyserApi api = GeyserApi.api();
+-        if (api == null) {
+-            player.setResourcePack("https://raw.githubusercontent.com/florestdev/DroneWarfarePlugin/florest_code/datapack/MilitaryThemeGuns.zip");
+-            return;
+-        }
+-        if (!api.isBedrockPlayer(player.getUniqueId())) {
+-            player.setResourcePack("https://raw.githubusercontent.com/florestdev/DroneWarfarePlugin/florest_code/datapack/MilitaryThemeGuns.zip");
+-        }
+-    }
+-}
++package ru.millitarytheme;
++
++import org.bukkit.Bukkit;
++import org.bukkit.entity.Player;
++import org.bukkit.event.EventHandler;
++import org.bukkit.event.Listener;
++import org.bukkit.event.player.PlayerJoinEvent;
++import org.geysermc.geyser.api.GeyserApi;
++
++import java.util.UUID;
++
++public class InstallRPOnConnect implements Listener {
++
++    private static final String PACK_URL = "https://raw.githubusercontent.com/florestdev/DroneWarfarePlugin/florest_code/datapack/MilitaryThemeGuns.zip";
++
++    @EventHandler
++    public void onJoin(PlayerJoinEvent event) {
++        Player player = event.getPlayer();
++        if (Bukkit.getPluginManager().isPluginEnabled("Geyser-Spigot")
++                && GeyserBridge.isBedrock(player.getUniqueId())) {
++            return;
++        }
++        player.setResourcePack(PACK_URL);
++    }
++
++    private static final class GeyserBridge {
++        private static boolean isBedrock(UUID uuid) {
++            try {
++                GeyserApi api = GeyserApi.api();
++                return api != null && api.isBedrockPlayer(uuid);
++            } catch (Throwable ignored) {
++                return false;
++            }
++        }
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From 0bde415a8fd98fa7dba3aafaa357119386da935a Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:39:01 +0300
+Subject: [PATCH 04/30] add reflective worldguard protection hook
+
+---
+ .../java/ru/millitarytheme/ProtectHook.java   | 114 ++++++++++++++++++
+ 1 file changed, 114 insertions(+)
+ create mode 100644 src/main/java/ru/millitarytheme/ProtectHook.java
+
+diff --git a/src/main/java/ru/millitarytheme/ProtectHook.java b/src/main/java/ru/millitarytheme/ProtectHook.java
+new file mode 100644
+index 0000000..688fa4b
+--- /dev/null
++++ b/src/main/java/ru/millitarytheme/ProtectHook.java
+@@ -0,0 +1,114 @@
++package ru.millitarytheme;
++
++import org.bukkit.Bukkit;
++import org.bukkit.Location;
++import org.bukkit.entity.Player;
++
++import java.lang.reflect.Method;
++
++public final class ProtectHook {
++
++    private static final boolean WORLD_GUARD_ENABLED;
++    private static Object regionContainer;
++    private static Method createQueryMethod;
++    private static Method adaptLocMethod;
++    private static Method adaptPlayerMethod;
++    private static Method testStateMethod;
++    private static Object worldGuardPlugin;
++    private static Object tntFlag;
++    private static Object otherExplosionFlag;
++    private static Object buildFlag;
++
++    static {
++        boolean ready = false;
++        if (Bukkit.getPluginManager().isPluginEnabled("WorldGuard")) {
++            try {
++                Class<?> wgClass = Class.forName("com.sk89q.worldguard.WorldGuard");
++                Object wg = wgClass.getMethod("getInstance").invoke(null);
++                Object platform = wgClass.getMethod("getPlatform").invoke(wg);
++                regionContainer = platform.getClass().getMethod("getRegionContainer").invoke(platform);
++                createQueryMethod = regionContainer.getClass().getMethod("createQuery");
++
++                Class<?> bukkitAdapter = Class.forName("com.sk89q.worldedit.bukkit.BukkitAdapter");
++                adaptLocMethod = bukkitAdapter.getMethod("adapt", Location.class);
++                adaptPlayerMethod = bukkitAdapter.getMethod("adapt", Player.class);
++
++                Class<?> wgBukkit = Class.forName("com.sk89q.worldguard.bukkit.WorldGuardPlugin");
++                worldGuardPlugin = wgBukkit.getMethod("inst").invoke(null);
++
++                Class<?> flagsClass = Class.forName("com.sk89q.worldguard.protection.flags.Flags");
++                tntFlag = flagsClass.getField("TNT").get(null);
++                otherExplosionFlag = flagsClass.getField("OTHER_EXPLOSION").get(null);
++                buildFlag = flagsClass.getField("BUILD").get(null);
++
++                Class<?> locClass = Class.forName("com.sk89q.worldedit.util.Location");
++                Class<?> assocClass = Class.forName("com.sk89q.worldguard.protection.association.RegionAssociable");
++                Class<?> stateFlagClass = Class.forName("com.sk89q.worldguard.protection.flags.StateFlag");
++                Class<?> stateFlagArray = java.lang.reflect.Array.newInstance(stateFlagClass, 0).getClass();
++                Class<?> queryClass = Class.forName("com.sk89q.worldguard.protection.regions.RegionQuery");
++                testStateMethod = queryClass.getMethod("testState", locClass, assocClass, stateFlagArray);
++                ready = true;
++            } catch (Throwable ignored) {
++                ready = false;
++            }
++        }
++        WORLD_GUARD_ENABLED = ready;
++    }
++
++    private ProtectHook() {
++    }
++
++    public static boolean canExplode(Location location, Player source) {
++        if (!WORLD_GUARD_ENABLED || location == null || location.getWorld() == null) {
++            return true;
++        }
++        try {
++            Object query = createQueryMethod.invoke(regionContainer);
++            Object adaptedLoc = adaptLocMethod.invoke(null, location);
++            Object associable = resolveAssociable(source);
++
++            Class<?> stateFlagClass = Class.forName("com.sk89q.worldguard.protection.flags.StateFlag");
++            Object flags = java.lang.reflect.Array.newInstance(stateFlagClass, 2);
++            java.lang.reflect.Array.set(flags, 0, otherExplosionFlag);
++            java.lang.reflect.Array.set(flags, 1, tntFlag);
++
++            boolean explosionAllowed = (boolean) testStateMethod.invoke(query, adaptedLoc, associable, flags);
++            if (!explosionAllowed) {
++                return false;
++            }
++            if (source != null) {
++                Object buildFlags = java.lang.reflect.Array.newInstance(stateFlagClass, 1);
++                java.lang.reflect.Array.set(buildFlags, 0, buildFlag);
++                return (boolean) testStateMethod.invoke(query, adaptedLoc, associable, buildFlags);
++            }
++            return true;
++        } catch (Throwable ignored) {
++            return true;
++        }
++    }
++
++    public static boolean canBuild(Location location, Player player) {
++        if (!WORLD_GUARD_ENABLED || location == null || location.getWorld() == null) {
++            return true;
++        }
++        try {
++            Object query = createQueryMethod.invoke(regionContainer);
++            Object adaptedLoc = adaptLocMethod.invoke(null, location);
++            Object associable = resolveAssociable(player);
++            Class<?> stateFlagClass = Class.forName("com.sk89q.worldguard.protection.flags.StateFlag");
++            Object flags = java.lang.reflect.Array.newInstance(stateFlagClass, 1);
++            java.lang.reflect.Array.set(flags, 0, buildFlag);
++            return (boolean) testStateMethod.invoke(query, adaptedLoc, associable, flags);
++        } catch (Throwable ignored) {
++            return true;
++        }
++    }
++
++    private static Object resolveAssociable(Player player) throws ReflectiveOperationException {
++        if (player == null) {
++            return null;
++        }
++        Method wrapPlayer = worldGuardPlugin.getClass().getMethod("wrapPlayer", Player.class);
++        return wrapPlayer.invoke(worldGuardPlugin, player);
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From 78ad198c6ae581c4fe30fabdff0d52aa9ac0e560 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:39:32 +0300
+Subject: [PATCH 05/30] prevent block drop dupes and check claims in explosions
+
+---
+ .../java/ru/millitarytheme/ExplosionUtil.java | 215 +++++++++++-------
+ 1 file changed, 137 insertions(+), 78 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/ExplosionUtil.java b/src/main/java/ru/millitarytheme/ExplosionUtil.java
+index 037c57a..ce783a0 100644
+--- a/src/main/java/ru/millitarytheme/ExplosionUtil.java
++++ b/src/main/java/ru/millitarytheme/ExplosionUtil.java
+@@ -1,78 +1,137 @@
+-package ru.millitarytheme;
+-
+-import org.bukkit.Location;
+-import org.bukkit.World;
+-import org.bukkit.block.Block;
+-import org.bukkit.block.data.BlockData;
+-import ru.millitarytheme.MillitaryTheme;
+-
+-public final class ExplosionUtil {
+-
+-    private ExplosionUtil() {}
+-
+-    /**
+-     * Ломает сферу блоков и логирует каждый в rollback.
+-     *
+-     * @param tag   тег для rollback (например "#Drone", "#FpvDrone")
+-     * @param radius радиус сферы
+-     * @param maxY  ограничение сверху (0 = без ограничения)
+-     */
+-    public static void makeCrater(
+-            MillitaryTheme plugin,
+-            Location center,
+-            int radius,
+-            int maxY,
+-            String tag
+-    ) {
+-        World world = center.getWorld();
+-        if (world == null) return;
+-
+-        int cx = center.getBlockX();
+-        int cy = center.getBlockY();
+-        int cz = center.getBlockZ();
+-
+-        int r2 = radius * radius;
+-
+-        for (int x = -radius; x <= radius; x++) {
+-            for (int y = -radius; y <= radius; y++) {
+-
+-                if (maxY > 0 && y > maxY) continue;
+-
+-                for (int z = -radius; z <= radius; z++) {
+-
+-                    if (x * x + y * y + z * z > r2) continue;
+-
+-                    Block block = world.getBlockAt(
+-                            cx + x, cy + y, cz + z
+-                    );
+-
+-                    // Не трогаем воздух и бедрок.
+-                    if (block.getType().isAir()) continue;
+-                    if (block.getType() == org.bukkit.Material.BEDROCK) continue;
+-
+-                    // ВАЖНО: снимок данных ДО поломки.
+-                    BlockData oldData = block.getBlockData();
+-
+-                    block.breakNaturally();
+-
+-                    try {
+-                        plugin.getRollback().addLog(
+-                                tag,
+-                                world.getName(),
+-                                cx + x,
+-                                cy + y,
+-                                cz + z,
+-                                oldData.getAsString(),
+-                                "minecraft:air"
+-                        );
+-                    } catch (Exception e) {
+-                        plugin.getLogger().warning(
+-                                "Rollback log failed: " + e.getMessage()
+-                        );
+-                        e.printStackTrace();
+-                    }
+-                }
+-            }
+-        }
+-    }
+-}
+\ No newline at end of file
++package ru.millitarytheme;
++
++import org.bukkit.Bukkit;
++import org.bukkit.ExplosionResult;
++import org.bukkit.Location;
++import org.bukkit.Material;
++import org.bukkit.World;
++import org.bukkit.block.Block;
++import org.bukkit.block.data.BlockData;
++import org.bukkit.entity.Entity;
++import org.bukkit.entity.Player;
++import org.bukkit.event.entity.EntityExplodeEvent;
++
++import java.util.ArrayList;
++import java.util.EnumSet;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import java.util.logging.Level;
++
++public final class ExplosionUtil {
++
++    private static final Set<Material> PROTECTED_BLOCKS = EnumSet.of(
++            Material.BEDROCK,
++            Material.BARRIER,
++            Material.END_PORTAL_FRAME,
++            Material.END_PORTAL,
++            Material.NETHER_PORTAL,
++            Material.COMMAND_BLOCK,
++            Material.CHAIN_COMMAND_BLOCK,
++            Material.REPEATING_COMMAND_BLOCK,
++            Material.STRUCTURE_BLOCK,
++            Material.JIGSAW,
++            Material.LIGHT,
++            Material.OBSIDIAN,
++            Material.CRYING_OBSIDIAN,
++            Material.ANCIENT_DEBRIS,
++            Material.RESPAWN_ANCHOR,
++            Material.REINFORCED_DEEPSLATE
++    );
++
++    private ExplosionUtil() {
++    }
++
++    public static void makeCrater(MillitaryTheme plugin, Location center, int radius, int maxY, String tag) {
++        makeCrater(plugin, center, radius, maxY, tag, null, null);
++    }
++
++    public static void makeCrater(
++            MillitaryTheme plugin,
++            Location center,
++            int radius,
++            int maxY,
++            String tag,
++            Player sourcePlayer,
++            Entity sourceEntity
++    ) {
++        World world = center.getWorld();
++        if (world == null || radius <= 0) return;
++
++        int cx = center.getBlockX();
++        int cy = center.getBlockY();
++        int cz = center.getBlockZ();
++        int minHeight = world.getMinHeight();
++        int maxHeight = world.getMaxHeight() - 1;
++        int r2 = radius * radius;
++
++        Map<Long, List<int[]>> byChunk = new HashMap<>();
++        for (int x = -radius; x <= radius; x++) {
++            for (int y = -radius; y <= radius; y++) {
++                if (maxY > 0 && y > maxY) continue;
++                int wy = cy + y;
++                if (wy < minHeight || wy > maxHeight) continue;
++
++                for (int z = -radius; z <= radius; z++) {
++                    if (x * x + y * y + z * z > r2) continue;
++                    int wx = cx + x;
++                    int wz = cz + z;
++                    long chunkKey = ((long) (wx >> 4) << 32) | ((wz >> 4) & 0xFFFFFFFFL);
++                    byChunk.computeIfAbsent(chunkKey, k -> new ArrayList<>()).add(new int[]{wx, wy, wz});
++                }
++            }
++        }
++
++        for (Map.Entry<Long, List<int[]>> entry : byChunk.entrySet()) {
++            long chunkKey = entry.getKey();
++            int chunkX = (int) (chunkKey >> 32);
++            int chunkZ = (int) chunkKey;
++            List<int[]> coords = entry.getValue();
++
++            Bukkit.getRegionScheduler().execute(plugin, world, chunkX, chunkZ, () -> {
++                List<Block> blocks = new ArrayList<>();
++                for (int[] c : coords) {
++                    Block block = world.getBlockAt(c[0], c[1], c[2]);
++                    Material type = block.getType();
++                    if (type.isAir() || PROTECTED_BLOCKS.contains(type)) continue;
++                    if (!ProtectHook.canExplode(block.getLocation(), sourcePlayer)) continue;
++                    blocks.add(block);
++                }
++                if (blocks.isEmpty()) return;
++
++                if (sourceEntity != null) {
++                    EntityExplodeEvent explodeEvent = new EntityExplodeEvent(
++                            sourceEntity, center, blocks, (float) radius, ExplosionResult.DESTROY);
++                    Bukkit.getPluginManager().callEvent(explodeEvent);
++                    if (explodeEvent.isCancelled()) return;
++                }
++
++                for (Block block : blocks) {
++                    Material type = block.getType();
++                    if (type.isAir() || PROTECTED_BLOCKS.contains(type)) continue;
++                    if (!ProtectHook.canExplode(block.getLocation(), sourcePlayer)) continue;
++
++                    BlockData oldData = block.getBlockData();
++                    block.setType(Material.AIR, false);
++
++                    if (plugin.getRollback() != null) {
++                        try {
++                            plugin.getRollback().addLog(
++                                    tag,
++                                    world.getName(),
++                                    block.getX(),
++                                    block.getY(),
++                                    block.getZ(),
++                                    oldData.getAsString(),
++                                    "minecraft:air"
++                            );
++                        } catch (Exception e) {
++                            plugin.getLogger().log(Level.WARNING, "Не удалось записать взрыв в откат", e);
++                        }
++                    }
++                }
++            });
++        }
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From 899c21f526f6968a78ed1cc1bf3af318ddb400ca Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:40:25 +0300
+Subject: [PATCH 06/30] add managed drone interface
+
+---
+ .../ru/millitarytheme/drone/ManagedDrone.java     | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+ create mode 100644 src/main/java/ru/millitarytheme/drone/ManagedDrone.java
+
+diff --git a/src/main/java/ru/millitarytheme/drone/ManagedDrone.java b/src/main/java/ru/millitarytheme/drone/ManagedDrone.java
+new file mode 100644
+index 0000000..8a10a2d
+--- /dev/null
++++ b/src/main/java/ru/millitarytheme/drone/ManagedDrone.java
+@@ -0,0 +1,15 @@
++package ru.millitarytheme.drone;
++
++import org.bukkit.entity.Entity;
++import org.bukkit.entity.Player;
++
++public interface ManagedDrone {
++
++    Player getPilot();
++
++    Entity getMountEntity();
++
++    void destroy(boolean returnPilot);
++
++    boolean isDestroyed();
++}
+-- 
+2.56.1.windows.1
+
+
+From a13fb91216c4c5ae27edbea8be73124d3c791ccb Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:40:27 +0300
+Subject: [PATCH 07/30] cleanup predator bomb tnt and check claims
+
+---
+ .../ru/millitarytheme/drone/PredatorBomb.java | 249 ++++--------------
+ 1 file changed, 51 insertions(+), 198 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/drone/PredatorBomb.java b/src/main/java/ru/millitarytheme/drone/PredatorBomb.java
+index e7bf334..d7bb208 100644
+--- a/src/main/java/ru/millitarytheme/drone/PredatorBomb.java
++++ b/src/main/java/ru/millitarytheme/drone/PredatorBomb.java
+@@ -1,7 +1,7 @@
+ package ru.millitarytheme.drone;
+ 
++import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+ import org.bukkit.Location;
+-import org.bukkit.Material;
+ import org.bukkit.Particle;
+ import org.bukkit.Sound;
+ import org.bukkit.World;
+@@ -11,307 +11,160 @@ import org.bukkit.entity.EntityType;
+ import org.bukkit.entity.Player;
+ import org.bukkit.entity.TNTPrimed;
+ import org.bukkit.util.Vector;
+-
+-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+ import ru.millitarytheme.ExplosionUtil;
+ import ru.millitarytheme.MillitaryTheme;
++import ru.millitarytheme.ProtectHook;
+ 
+ public class PredatorBomb {
+ 
+     private static final float EXPLOSION_POWER = 18.0f;
++    private static final int MAX_FLIGHT_TICKS = 200;
+ 
+     private final Arrow arrow;
+-
+     private final Player owner;
+-
+     private final MillitaryTheme plugin;
+ 
+     private TNTPrimed tnt;
+-
+     private ScheduledTask updateTask;
+-
+     private boolean exploded = false;
++    private int flightTicks = 0;
+ 
+-    public PredatorBomb(
+-            MillitaryTheme plugin,
+-            Location spawnLocation,
+-            Player owner
+-    ) {
++    public PredatorBomb(MillitaryTheme plugin, Location spawnLocation, Player owner) {
+         this.plugin = plugin;
+         this.owner = owner;
+ 
+         World world = spawnLocation.getWorld();
+-
+         if (world == null) {
+-            throw new IllegalArgumentException(
+-                    "Bomb location has no world"
+-            );
++            throw new IllegalArgumentException("Bomb location has no world");
+         }
+ 
+-        arrow = (Arrow) world.spawnEntity(
+-                spawnLocation,
+-                EntityType.ARROW
+-        );
+-
++        arrow = (Arrow) world.spawnEntity(spawnLocation, EntityType.ARROW);
+         setupArrow();
+         spawnTntVisual();
+         startFlight();
+     }
+ 
+     private void setupArrow() {
+-
+         arrow.setGravity(true);
+-
+-        arrow.setVelocity(
+-                new Vector(0, -0.15, 0)
+-        );
+-
+-        arrow.setPickupStatus(
+-                Arrow.PickupStatus.DISALLOWED
+-        );
+-
++        arrow.setVelocity(new Vector(0, -0.15, 0));
++        arrow.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
+         arrow.setPersistent(false);
+     }
+ 
+     private void spawnTntVisual() {
+-
+-        Location location =
+-                arrow.getLocation().clone();
+-
++        Location location = arrow.getLocation().clone();
+         World world = location.getWorld();
++        if (world == null) return;
+ 
+-        if (world == null) {
+-            return;
+-        }
+-
+-        tnt = (TNTPrimed) world.spawnEntity(
+-                location,
+-                EntityType.TNT
+-        );
+-
+-        // TNT здесь только визуальный.
++        tnt = (TNTPrimed) world.spawnEntity(location, EntityType.TNT);
+         tnt.setFuseTicks(Integer.MAX_VALUE);
+         tnt.setGravity(false);
+         tnt.setSilent(true);
++        tnt.setPersistent(false);
+     }
+ 
+     private void startFlight() {
+-
+         updateTask = arrow.getScheduler().runAtFixedRate(
+                 plugin,
+-
+                 task -> {
+-
+-                    if (exploded || arrow.isDead()) {
++                    if (exploded || arrow.isDead() || !arrow.isValid() || ++flightTicks > MAX_FLIGHT_TICKS) {
++                        remove();
+                         task.cancel();
+                         return;
+                     }
+-
+                     updateTntPosition();
+-
+                     checkCollision();
+-
+                     playWhistle();
+                 },
+-
+-                () -> {
+-                    // Arrow больше недоступна для выполнения задачи.
+-                },
+-
++                this::remove,
+                 1L,
+                 1L
+         );
+     }
+ 
+     private void updateTntPosition() {
+-
+-        if (tnt == null || tnt.isDead()) {
+-            return;
+-        }
+-
+-        Location location =
+-                arrow.getLocation().clone();
+-
+-        Vector velocity =
+-                arrow.getVelocity();
+-
++        if (tnt == null || tnt.isDead() || !tnt.isValid()) return;
++        Location location = arrow.getLocation().clone();
++        Vector velocity = arrow.getVelocity();
+         if (velocity.lengthSquared() > 0.001) {
+-
+-            location.subtract(
+-                    velocity
+-                            .clone()
+-                            .normalize()
+-                            .multiply(0.6)
+-            );
++            location.subtract(velocity.clone().normalize().multiply(0.6));
+         }
+-
+         tnt.teleportAsync(location);
+     }
+ 
+     private void checkCollision() {
+-
+-        Location location =
+-                arrow.getLocation();
+-
+-        Block block =
+-                location.getBlock();
+-
++        Location location = arrow.getLocation();
++        Block block = location.getBlock();
+         if (!block.getType().isAir()) {
+-
+             explode(location);
+-
+             return;
+         }
+-
+-        Location below =
+-                location.clone().add(
+-                        0,
+-                        -0.35,
+-                        0
+-                );
+-
++        Location below = location.clone().add(0, -0.35, 0);
+         if (!below.getBlock().getType().isAir()) {
+             explode(below);
+         }
+     }
+ 
+     private void playWhistle() {
+-
+-        Location location =
+-                arrow.getLocation();
+-
+-        World world =
+-                location.getWorld();
+-
+-        if (world == null) {
+-            return;
+-        }
+-
+-        world.playSound(
+-                location,
+-                Sound.ENTITY_ARROW_SHOOT,
+-                0.25f,
+-                1.8f
+-        );
++        Location location = arrow.getLocation();
++        World world = location.getWorld();
++        if (world == null) return;
++        world.playSound(location, Sound.ENTITY_ARROW_SHOOT, 0.25f, 1.8f);
+     }
+ 
+     private void explode(Location location) {
+-
+-        if (exploded) {
+-            return;
+-        }
+-
++        if (exploded) return;
+         exploded = true;
+ 
+-        if (updateTask != null) {
+-            updateTask.cancel();
+-        }
+-
+-        if (!arrow.isDead()) {
+-            arrow.remove();
+-        }
+-
+-        if (tnt != null && !tnt.isDead()) {
+-            tnt.remove();
+-        }
+-
++        cleanupVisuals();
+         createExplosion(location);
+     }
+ 
+     private void createExplosion(Location location) {
++        World world = location.getWorld();
++        if (world == null) return;
+ 
+-        World world =
+-                location.getWorld();
+-
+-        if (world == null) {
+-            return;
++        if (ProtectHook.canExplode(location, owner)) {
++            world.createExplosion(location, EXPLOSION_POWER, false, false, owner);
+         }
+-
+-        world.createExplosion(
+-                location,
+-                EXPLOSION_POWER,
+-                false,
+-                false,
+-                owner
+-        );
+-
+         createDustWave(location);
+-
+         makeBomb(location);
+     }
+ 
+     public void makeBomb(Location center) {
+-        // Ограничим сверху, чтобы не копать лишнего.
+-        // maxY = +2 от центра — можно настроить.
+-        ExplosionUtil.makeCrater(
+-                plugin,
+-                center,
+-                18,   // radius
+-                2,    // maxY
+-                "#Drone"
+-        );
++        ExplosionUtil.makeCrater(plugin, center, 18, 2, "#Drone", owner, arrow);
+     }
+ 
+     private void createDustWave(Location center) {
++        World world = center.getWorld();
++        if (world == null) return;
+ 
+-        World world =
+-                center.getWorld();
+-
+-        if (world == null) {
+-            return;
+-        }
+-
+-        world.spawnParticle(
+-                Particle.CLOUD,
+-                center.clone().add(
+-                        0,
+-                        0.2,
+-                        0
+-                ),
+-                120,
+-                5.0,
+-                0.4,
+-                5.0,
+-                0.12
+-        );
+-
+-        world.spawnParticle(
+-                Particle.CAMPFIRE_COSY_SMOKE,
+-                center.clone().add(
+-                        0,
+-                        0.5,
+-                        0
+-                ),
+-                40,
+-                4.0,
+-                0.5,
+-                4.0,
+-                0.05
+-        );
+-
+-        world.playSound(
+-                center,
+-                Sound.ENTITY_GENERIC_EXPLODE,
+-                4.0f,
+-                0.65f
+-        );
++        world.spawnParticle(Particle.CLOUD, center.clone().add(0, 0.2, 0), 120, 5.0, 0.4, 5.0, 0.12);
++        world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, center.clone().add(0, 0.5, 0), 40, 4.0, 0.5, 4.0, 0.05);
++        world.playSound(center, Sound.ENTITY_GENERIC_EXPLODE, 4.0f, 0.65f);
+     }
+ 
+-    public void remove() {
+-
++    private void cleanupVisuals() {
+         if (updateTask != null) {
+             updateTask.cancel();
+         }
+-
+         if (!arrow.isDead()) {
+             arrow.remove();
+         }
+-
+         if (tnt != null && !tnt.isDead()) {
+-            tnt.remove();
++            tnt.getScheduler().execute(plugin, () -> {
++                if (!tnt.isDead()) {
++                    tnt.remove();
++                }
++            }, null, 1L);
+         }
+     }
+ 
++    public void remove() {
++        exploded = true;
++        cleanupVisuals();
++    }
++
+     public boolean hasExploded() {
+         return exploded;
+     }
+@@ -319,4 +172,4 @@ public class PredatorBomb {
+     public Arrow getArrow() {
+         return arrow;
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 5587eeaed07b0501e4c71bc040a81435bcc60363 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:41:00 +0300
+Subject: [PATCH 08/30] fix drone folia teleport retired cleanup and death
+ return
+
+---
+ .../java/ru/millitarytheme/drone/Drone.java   | 508 ++++++------------
+ 1 file changed, 152 insertions(+), 356 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/drone/Drone.java b/src/main/java/ru/millitarytheme/drone/Drone.java
+index 34ddd7d..cfe0a39 100644
+--- a/src/main/java/ru/millitarytheme/drone/Drone.java
++++ b/src/main/java/ru/millitarytheme/drone/Drone.java
+@@ -7,6 +7,7 @@ import org.bukkit.NamespacedKey;
+ import org.bukkit.Particle;
+ import org.bukkit.Sound;
+ import org.bukkit.World;
++import org.bukkit.entity.Entity;
+ import org.bukkit.entity.EntityType;
+ import org.bukkit.entity.ItemDisplay;
+ import org.bukkit.entity.Phantom;
+@@ -18,40 +19,28 @@ import org.bukkit.util.Transformation;
+ import org.bukkit.util.Vector;
+ import ru.millitarytheme.ExplosionUtil;
+ import ru.millitarytheme.MillitaryTheme;
++import ru.millitarytheme.ProtectHook;
+ 
+-public final class Drone {
++public final class Drone implements ManagedDrone {
+ 
+     private static final double SPEED = 0.8;
+-
+     private static final double COLLISION_DISTANCE = 1.5;
+-
+     private static final float EXPLOSION_POWER = 8.0F;
+-
+     private static final float SOUND_PITCH = 20.00F;
+-
+     private static final long SOUND_INTERVAL = 20L;
+ 
+     private int soundTick = 0;
+ 
+     private final MillitaryTheme plugin;
+-
+     private final DroneManager manager;
+-
+     private final Player pilot;
+-
+     private final Location returnLocation;
+ 
+     private Phantom phantom;
+-
+     private ItemDisplay droneDisplay;
++    private volatile boolean destroyed;
+ 
+-    private boolean destroyed;
+-
+-    public Drone(
+-            MillitaryTheme plugin,
+-            DroneManager manager,
+-            Player pilot
+-    ) {
++    public Drone(MillitaryTheme plugin, DroneManager manager, Player pilot) {
+         this.plugin = plugin;
+         this.manager = manager;
+         this.pilot = pilot;
+@@ -59,451 +48,258 @@ public final class Drone {
+     }
+ 
+     public void spawn() {
++        Location spawnLocation = pilot.getLocation().clone().add(0, 1.5, 0);
+ 
+-        Location spawnLocation =
+-                pilot.getLocation()
+-                        .clone()
+-                        .add(0, 1.5, 0);
+-
+-        Bukkit.getRegionScheduler().execute(
+-                plugin,
+-                spawnLocation,
+-                () -> {
+-
+-                    if (!pilot.isOnline()) {
+-                        manager.unregister(pilot);
+-                        return;
+-                    }
+-
+-                    World world =
+-                            spawnLocation.getWorld();
+-
+-                    if (world == null) {
+-                        manager.unregister(pilot);
+-                        return;
+-                    }
+-
+-                    phantom = (Phantom) world.spawnEntity(
+-                            spawnLocation,
+-                            EntityType.PHANTOM
+-                    );
+-
+-                    /*
+-                     * AI НЕ отключаем — иначе ломается
+-                     * управление и пилот слетает.
+-                     */
+-                    phantom.setInvulnerable(false);
+-                    phantom.setSilent(false);
+-                    phantom.setHealth(8.0);
+-
+-                    phantom.addPassenger(pilot);
++        Bukkit.getRegionScheduler().execute(plugin, spawnLocation, () -> {
++            if (destroyed || !pilot.isOnline() || pilot.isDead()) {
++                manager.unregister(pilot);
++                return;
++            }
+ 
+-                    /*
+-                     * Модель — видна ВСЕМ.
+-                     */
+-                    spawnDisplay(spawnLocation, world);
++            World world = spawnLocation.getWorld();
++            if (world == null) {
++                manager.unregister(pilot);
++                return;
++            }
+ 
+-                    /*
+-                     * Phantom — виден ТОЛЬКО пилоту.
+-                     */
+-                    hidePhantomFromEveryoneExceptPilot();
++            phantom = (Phantom) world.spawnEntity(spawnLocation, EntityType.PHANTOM);
++            phantom.setInvulnerable(false);
++            phantom.setSilent(false);
++            phantom.setPersistent(false);
++            phantom.setHealth(8.0);
++            phantom.addPassenger(pilot);
+ 
+-                    startFlight();
+-                }
+-        );
++            spawnDisplay(spawnLocation, world);
++            hidePhantomFromEveryoneExceptPilot();
++            startFlight();
++        });
+     }
+ 
+-    private void spawnDisplay(
+-            Location location,
+-            World world
+-    ) {
+-
+-        droneDisplay = world.spawn(
+-                location,
+-                ItemDisplay.class,
+-                display -> {
+-
+-                    ItemStack modelItem =
+-                            new ItemStack(Material.PAPER);
+-
+-                    ItemMeta meta =
+-                            modelItem.getItemMeta();
+-
+-                    if (meta != null) {
+-                        meta.setItemModel(
+-                                new NamespacedKey(
+-                                        "militarytheme",
+-                                        "drone_model"
+-                                )
+-                        );
+-                        modelItem.setItemMeta(meta);
+-                    }
+-
+-                    display.setItemStack(modelItem);
+-
+-                    display.setTransformation(
+-                            new Transformation(
+-                                    new org.joml.Vector3f(0f, 0f, 0f),
+-                                    new org.joml.Quaternionf(),
+-                                    new org.joml.Vector3f(1.5f, 1.5f, 1.5f),
+-                                    new org.joml.Quaternionf()
+-                            )
+-                    );
+-
+-                    /*
+-                     * По умолчанию модель видна всем.
+-                     */
+-                    display.setVisibleByDefault(true);
+-                    display.setPersistent(false);
+-                }
+-        );
++    private void spawnDisplay(Location location, World world) {
++        droneDisplay = world.spawn(location, ItemDisplay.class, display -> {
++            ItemStack modelItem = new ItemStack(Material.PAPER);
++            ItemMeta meta = modelItem.getItemMeta();
++            if (meta != null) {
++                meta.setItemModel(new NamespacedKey("militarytheme", "drone_model"));
++                modelItem.setItemMeta(meta);
++            }
++            display.setItemStack(modelItem);
++            display.setTransformation(new Transformation(
++                    new org.joml.Vector3f(0f, 0f, 0f),
++                    new org.joml.Quaternionf(),
++                    new org.joml.Vector3f(1.5f, 1.5f, 1.5f),
++                    new org.joml.Quaternionf()
++            ));
++            display.setVisibleByDefault(true);
++            display.setPersistent(false);
++        });
+     }
+ 
+-    /*
+-     * Прячем Phantom от ВСЕХ, кроме пилота.
+-     */
+     private void hidePhantomFromEveryoneExceptPilot() {
+-
+-        if (phantom == null) {
+-            return;
+-        }
++        if (phantom == null) return;
+ 
+         for (Player online : Bukkit.getOnlinePlayers()) {
+-
+-            if (online.equals(pilot)) {
+-                continue;
+-            }
+-
+-            online.getScheduler().run(
+-                    plugin,
+-                    task -> {
+-                        if (phantom != null && phantom.isValid()) {
+-                            online.hideEntity(plugin, phantom);
+-                        }
+-                    },
+-                    null
+-            );
++            if (online.equals(pilot)) continue;
++            online.getScheduler().run(plugin, task -> {
++                if (phantom != null && phantom.isValid()) {
++                    online.hideEntity(plugin, phantom);
++                }
++            }, null);
+         }
+     }
+ 
+     private void startFlight() {
+-
+         phantom.getScheduler().runAtFixedRate(
+                 plugin,
+                 task -> {
+-
+                     if (destroyed) {
+                         task.cancel();
+                         return;
+                     }
+-
+-                    if (!pilot.isOnline()) {
++                    if (!pilot.isOnline() || pilot.isDead()) {
+                         task.cancel();
+-                        destroy();
++                        destroy(false);
+                         return;
+                     }
+-
+                     if (!phantom.isValid()) {
+                         task.cancel();
+-                        destroy();
++                        destroy(false);
+                         return;
+                     }
+-
+                     updateFlight();
+                 },
+-                () -> {},
++                () -> destroy(false),
+                 1L,
+                 1L
+         );
+     }
+ 
+     private void updateFlight() {
+-
+         if (!phantom.getPassengers().contains(pilot)) {
+-            phantom.addPassenger(pilot);
++            destroy(false);
++            return;
+         }
+ 
+-        Location current =
+-                phantom.getLocation();
+-
+-        Location pilotLocation =
+-                pilot.getLocation();
+-
+-        float yaw =
+-                pilotLocation.getYaw();
+-
+-        float pitch =
+-                pilotLocation.getPitch();
+-
+-        Vector direction =
+-                getDirection(yaw, pitch);
+-
+-        if (hasBlockCollision(
+-                current,
+-                direction
+-        )) {
++        Location current = phantom.getLocation();
++        Location pilotLocation = pilot.getLocation();
++        float yaw = pilotLocation.getYaw();
++        float pitch = pilotLocation.getPitch();
++        Vector direction = getDirection(yaw, pitch);
+ 
++        if (hasBlockCollision(current, direction)) {
+             explode(current);
+-
+             return;
+         }
+ 
+-        phantom.setRotation(
+-                yaw,
+-                pitch
+-        );
+-
+-        phantom.setVelocity(
+-                direction.multiply(SPEED)
+-        );
+-
++        phantom.setRotation(yaw, pitch);
++        phantom.setVelocity(direction.multiply(SPEED));
+         syncDisplay(current, yaw, pitch);
+ 
+         soundTick++;
+-
+         if (soundTick >= SOUND_INTERVAL) {
+-
+             soundTick = 0;
+-
+             World world = phantom.getWorld();
+-
+             if (world != null) {
+-                world.playSound(
+-                        phantom.getLocation(),
+-                        Sound.ENTITY_BEE_LOOP,
+-                        0.8F,
+-                        SOUND_PITCH
+-                );
++                world.playSound(phantom.getLocation(), Sound.ENTITY_BEE_LOOP, 0.8F, SOUND_PITCH);
+             }
+         }
+     }
+ 
+-    private void syncDisplay(
+-            Location location,
+-            float yaw,
+-            float pitch
+-    ) {
+-
+-        if (droneDisplay == null
+-                || !droneDisplay.isValid()) {
+-            return;
+-        }
+-
+-        droneDisplay.teleport(location);
++    private void syncDisplay(Location location, float yaw, float pitch) {
++        if (droneDisplay == null || !droneDisplay.isValid()) return;
++        droneDisplay.teleportAsync(location);
+         droneDisplay.setRotation(yaw, pitch);
+     }
+ 
+-    private Vector getDirection(
+-            float yaw,
+-            float pitch
+-    ) {
+-
+-        double yawRadians =
+-                Math.toRadians(yaw);
+-
+-        double pitchRadians =
+-                Math.toRadians(pitch);
+-
+-        double x =
+-                -Math.sin(yawRadians)
+-                        * Math.cos(pitchRadians);
+-
+-        double y =
+-                -Math.sin(pitchRadians);
+-
+-        double z =
+-                Math.cos(yawRadians)
+-                        * Math.cos(pitchRadians);
+-
+-        return new Vector(
+-                x,
+-                y,
+-                z
+-        ).normalize();
++    private Vector getDirection(float yaw, float pitch) {
++        double yawRadians = Math.toRadians(yaw);
++        double pitchRadians = Math.toRadians(pitch);
++        double x = -Math.sin(yawRadians) * Math.cos(pitchRadians);
++        double y = -Math.sin(pitchRadians);
++        double z = Math.cos(yawRadians) * Math.cos(pitchRadians);
++        return new Vector(x, y, z).normalize();
+     }
+ 
+-    private boolean hasBlockCollision(
+-            Location location,
+-            Vector direction
+-    ) {
+-
+-        World world =
+-                location.getWorld();
+-
+-        if (world == null) {
+-            return true;
+-        }
+-
+-        RayTraceResult result =
+-                world.rayTraceBlocks(
+-                        location,
+-                        direction,
+-                        COLLISION_DISTANCE,
+-                        org.bukkit.FluidCollisionMode.NEVER,
+-                        true
+-                );
+-
++    private boolean hasBlockCollision(Location location, Vector direction) {
++        World world = location.getWorld();
++        if (world == null) return true;
++        RayTraceResult result = world.rayTraceBlocks(
++                location,
++                direction,
++                COLLISION_DISTANCE,
++                org.bukkit.FluidCollisionMode.NEVER,
++                true
++        );
+         return result != null;
+     }
+ 
+     public void explode(Location location) {
+-
+-        if (destroyed) {
+-            return;
+-        }
+-
++        if (destroyed) return;
+         destroyed = true;
+ 
++        boolean shouldReturn = pilot.isOnline() && !pilot.isDead();
+         manager.unregister(pilot);
+-
+         cleanupEntities();
+-
+         spawnCrashEffect(location);
+ 
+-        Bukkit.getRegionScheduler().execute(
+-                plugin,
+-                location,
+-                () -> {
+-
+-                    World world =
+-                            location.getWorld();
+-
+-                    if (world == null) {
+-                        return;
+-                    }
+-
+-                    // Взрыв без разрушения — только урон/эффект.
+-                    world.createExplosion(
+-                            location,
+-                            EXPLOSION_POWER,
+-                            false,   // setFire
+-                            false    // breakBlocks
+-                    );
+-
+-                    // Своя воронка с логом.
+-                    ExplosionUtil.makeCrater(
+-                            plugin,
+-                            location,
+-                            6,       // радиус для обычного дрона
+-                            2,       // maxY
+-                            "#DroneFlight"
+-                    );
+-                }
+-        );
++        Bukkit.getRegionScheduler().execute(plugin, location, () -> {
++            World world = location.getWorld();
++            if (world == null) return;
++            if (ProtectHook.canExplode(location, pilot)) {
++                world.createExplosion(location, EXPLOSION_POWER, false, false, pilot);
++            }
++            ExplosionUtil.makeCrater(plugin, location, 6, 2, "#DroneFlight", pilot, pilot);
++        });
+ 
+-        returnPilot();
++        if (shouldReturn) {
++            returnPilot();
++        }
+     }
+ 
+     public void destroy() {
++        destroy(true);
++    }
+ 
+-        if (destroyed) {
+-            return;
+-        }
+-
++    @Override
++    public void destroy(boolean returnToOrigin) {
++        if (destroyed) return;
+         destroyed = true;
+ 
++        boolean shouldReturn = returnToOrigin && pilot.isOnline() && !pilot.isDead();
+         manager.unregister(pilot);
+-
+         cleanupEntities();
+ 
+-        returnPilot();
++        if (shouldReturn) {
++            returnPilot();
++        }
+     }
+ 
+     private void cleanupEntities() {
+-
+-        if (phantom != null && phantom.isValid()) {
+-
+-            phantom.removePassenger(pilot);
+-
+-            phantom.remove();
++        Phantom pRef = phantom;
++        if (pRef != null && pRef.isValid()) {
++            if (plugin.isEnabled()) {
++                pRef.getScheduler().execute(plugin, () -> {
++                    if (pRef.isValid()) {
++                        pRef.removePassenger(pilot);
++                        pRef.remove();
++                    }
++                }, null, 1L);
++            } else {
++                pRef.removePassenger(pilot);
++                pRef.remove();
++            }
+         }
+ 
+-        if (droneDisplay != null
+-                && droneDisplay.isValid()) {
+-
+-            droneDisplay.remove();
++        ItemDisplay dRef = droneDisplay;
++        if (dRef != null && dRef.isValid()) {
++            if (plugin.isEnabled()) {
++                dRef.getScheduler().execute(plugin, () -> {
++                    if (dRef.isValid()) dRef.remove();
++                }, null, 1L);
++            } else {
++                dRef.remove();
++            }
+         }
+     }
+ 
+-    private void spawnCrashEffect(
+-            Location location
+-    ) {
+-
+-        World world =
+-                location.getWorld();
+-
+-        if (world == null) {
+-            return;
+-        }
++    private void spawnCrashEffect(Location location) {
++        World world = location.getWorld();
++        if (world == null) return;
+ 
+         for (int y = 0; y < 10; y++) {
+-
+-            Location particleLocation =
+-                    location.clone().add(
+-                            0,
+-                            y * 0.45,
+-                            0
+-                    );
+-
+-            world.spawnParticle(
+-                    Particle.CAMPFIRE_COSY_SMOKE,
+-                    particleLocation,
+-                    7,
+-                    0.45,
+-                    0.15,
+-                    0.45,
+-                    0.02
+-            );
+-
+-            world.spawnParticle(
+-                    Particle.ASH,
+-                    particleLocation,
+-                    10,
+-                    0.65,
+-                    0.15,
+-                    0.65,
+-                    0.03
+-            );
++            Location particleLocation = location.clone().add(0, y * 0.45, 0);
++            world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, particleLocation, 7, 0.45, 0.15, 0.45, 0.02);
++            world.spawnParticle(Particle.ASH, particleLocation, 10, 0.65, 0.15, 0.65, 0.03);
+         }
+-
+-        world.spawnParticle(
+-                Particle.LARGE_SMOKE,
+-                location,
+-                25,
+-                0.8,
+-                0.4,
+-                0.8,
+-                0.04
+-        );
+-
+-        world.playSound(
+-                location,
+-                Sound.ENTITY_GENERIC_EXPLODE,
+-                1.2F,
+-                0.8F
+-        );
++        world.spawnParticle(Particle.LARGE_SMOKE, location, 25, 0.8, 0.4, 0.8, 0.04);
++        world.playSound(location, Sound.ENTITY_GENERIC_EXPLODE, 1.2F, 0.8F);
+     }
+ 
+     private void returnPilot() {
+-
+-        if (!pilot.isOnline()) {
+-            return;
+-        }
+-
+-        pilot.teleportAsync(
+-                returnLocation
+-        );
++        if (!pilot.isOnline() || pilot.isDead()) return;
++        pilot.getScheduler().execute(plugin, () -> {
++            if (pilot.isOnline() && !pilot.isDead()) {
++                pilot.teleportAsync(returnLocation);
++            }
++        }, null, 1L);
+     }
+ 
+     public Phantom getPhantom() {
+         return phantom;
+     }
+ 
++    @Override
++    public Entity getMountEntity() {
++        return phantom;
++    }
++
++    @Override
+     public Player getPilot() {
+         return pilot;
+     }
+ 
++    @Override
+     public boolean isDestroyed() {
+         return destroyed;
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From cf95eb5f5a5a9d2e3b590303de735cc3bdfe09f0 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:41:35 +0300
+Subject: [PATCH 09/30] fix fpv drone folia teleport and death return
+
+---
+ .../ru/millitarytheme/drone/FpvDrone.java     | 613 +++++-------------
+ 1 file changed, 169 insertions(+), 444 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/drone/FpvDrone.java b/src/main/java/ru/millitarytheme/drone/FpvDrone.java
+index 16f06ed..11fe8aa 100644
+--- a/src/main/java/ru/millitarytheme/drone/FpvDrone.java
++++ b/src/main/java/ru/millitarytheme/drone/FpvDrone.java
+@@ -9,6 +9,7 @@ import org.bukkit.Sound;
+ import org.bukkit.World;
+ import org.bukkit.attribute.Attribute;
+ import org.bukkit.entity.Bat;
++import org.bukkit.entity.Entity;
+ import org.bukkit.entity.EntityType;
+ import org.bukkit.entity.ItemDisplay;
+ import org.bukkit.entity.Player;
+@@ -19,40 +20,27 @@ import org.bukkit.util.Transformation;
+ import org.bukkit.util.Vector;
+ import ru.millitarytheme.ExplosionUtil;
+ import ru.millitarytheme.MillitaryTheme;
++import ru.millitarytheme.ProtectHook;
+ 
+-public final class FpvDrone {
++public final class FpvDrone implements ManagedDrone {
+ 
+     private static final double SPEED = 1.35;
+-
+     private static final double COLLISION_DISTANCE = 1.5;
+-
+     private static final float EXPLOSION_POWER = 5.0F;
+-
+     private static final long SOUND_INTERVAL = 8L;
+-
+     private static final float SOUND_PITCH = 3.35F;
+ 
+     private final MillitaryTheme plugin;
+-
+     private final DroneManager manager;
+-
+     private final Player pilot;
+-
+     private final Location returnLocation;
+ 
+     private Bat bat;
+-
+     private ItemDisplay droneDisplay;
+-
+-    private boolean destroyed;
+-
++    private volatile boolean destroyed;
+     private long soundTick;
+ 
+-    public FpvDrone(
+-            MillitaryTheme plugin,
+-            DroneManager manager,
+-            Player pilot
+-    ) {
++    public FpvDrone(MillitaryTheme plugin, DroneManager manager, Player pilot) {
+         this.plugin = plugin;
+         this.manager = manager;
+         this.pilot = pilot;
+@@ -60,547 +48,284 @@ public final class FpvDrone {
+     }
+ 
+     public void spawn() {
++        Location spawnLocation = pilot.getLocation().clone().add(0, 1.5, 0);
+ 
+-        Location spawnLocation =
+-                pilot.getLocation()
+-                        .clone()
+-                        .add(0, 1.5, 0);
+-
+-        Bukkit.getRegionScheduler().execute(
+-                plugin,
+-                spawnLocation,
+-                () -> {
+-
+-                    if (!pilot.isOnline()) {
+-                        manager.unregister(pilot);
+-                        return;
+-                    }
+-
+-                    World world =
+-                            spawnLocation.getWorld();
+-
+-                    if (world == null) {
+-                        manager.unregister(pilot);
+-                        return;
+-                    }
+-
+-                    bat = (Bat) world.spawnEntity(
+-                            spawnLocation,
+-                            EntityType.BAT
+-                    );
+-
+-                    /*
+-                     * AI НЕ отключаем — иначе ломается
+-                     * управление и пилот слетает.
+-                     */
+-                    bat.setInvulnerable(false);
+-                    bat.setSilent(false);
+-                    bat.setAwake(true);
+-
+-                    if (bat.getAttribute(
+-                            Attribute.SCALE
+-                    ) != null) {
+-
+-                        bat.getAttribute(
+-                                Attribute.SCALE
+-                        ).setBaseValue(2.5);
+-                    }
++        Bukkit.getRegionScheduler().execute(plugin, spawnLocation, () -> {
++            if (destroyed || !pilot.isOnline() || pilot.isDead()) {
++                manager.unregister(pilot);
++                return;
++            }
+ 
+-                    bat.addPassenger(pilot);
++            World world = spawnLocation.getWorld();
++            if (world == null) {
++                manager.unregister(pilot);
++                return;
++            }
+ 
+-                    /*
+-                     * Модель — видна ВСЕМ.
+-                     */
+-                    spawnDisplay(spawnLocation, world);
++            bat = (Bat) world.spawnEntity(spawnLocation, EntityType.BAT);
++            bat.setInvulnerable(false);
++            bat.setSilent(false);
++            bat.setAwake(true);
++            bat.setPersistent(false);
+ 
+-                    /*
+-                     * Bat — виден ТОЛЬКО пилоту,
+-                     * остальные его не видят.
+-                     */
+-                    hideBatFromEveryoneExceptPilot();
++            if (bat.getAttribute(Attribute.SCALE) != null) {
++                bat.getAttribute(Attribute.SCALE).setBaseValue(2.5);
++            }
+ 
+-                    startFlight();
+-                }
+-        );
++            bat.addPassenger(pilot);
++            spawnDisplay(spawnLocation, world);
++            hideBatFromEveryoneExceptPilot();
++            startFlight();
++        });
+     }
+ 
+-    private void spawnDisplay(
+-            Location location,
+-            World world
+-    ) {
+-
+-        droneDisplay = world.spawn(
+-                location,
+-                ItemDisplay.class,
+-                display -> {
+-
+-                    ItemStack modelItem =
+-                            new ItemStack(Material.PAPER);
+-
+-                    ItemMeta meta =
+-                            modelItem.getItemMeta();
+-
+-                    if (meta != null) {
+-                        meta.setItemModel(
+-                                new NamespacedKey(
+-                                        "militarytheme",
+-                                        "fpv_drone_model"
+-                                )
+-                        );
+-                        modelItem.setItemMeta(meta);
+-                    }
+-
+-                    display.setItemStack(modelItem);
+-
+-                    display.setTransformation(
+-                            new Transformation(
+-                                    new org.joml.Vector3f(0f, 0f, 0f),
+-                                    new org.joml.Quaternionf(),
+-                                    new org.joml.Vector3f(1.0f, 1.0f, 1.0f),
+-                                    new org.joml.Quaternionf()
+-                            )
+-                    );
+-
+-                    /*
+-                     * По умолчанию модель видна всем.
+-                     */
+-                    display.setVisibleByDefault(true);
+-                    display.setPersistent(false);
+-                }
+-        );
++    private void spawnDisplay(Location location, World world) {
++        droneDisplay = world.spawn(location, ItemDisplay.class, display -> {
++            ItemStack modelItem = new ItemStack(Material.PAPER);
++            ItemMeta meta = modelItem.getItemMeta();
++            if (meta != null) {
++                meta.setItemModel(new NamespacedKey("militarytheme", "fpv_drone_model"));
++                modelItem.setItemMeta(meta);
++            }
++            display.setItemStack(modelItem);
++            display.setTransformation(new Transformation(
++                    new org.joml.Vector3f(0f, 0f, 0f),
++                    new org.joml.Quaternionf(),
++                    new org.joml.Vector3f(1.0f, 1.0f, 1.0f),
++                    new org.joml.Quaternionf()
++            ));
++            display.setVisibleByDefault(true);
++            display.setPersistent(false);
++        });
+     }
+ 
+-    /*
+-     * Прячем Bat от ВСЕХ, кроме пилота.
+-     * Пилот видит Bat (нужен для камеры/управления),
+-     * остальные — только ItemDisplay.
+-     */
+     private void hideBatFromEveryoneExceptPilot() {
+-
+-        if (bat == null) {
+-            return;
+-        }
++        if (bat == null) return;
+ 
+         for (Player online : Bukkit.getOnlinePlayers()) {
+-
+-            if (online.equals(pilot)) {
+-                continue;
+-            }
+-
+-            online.getScheduler().run(
+-                    plugin,
+-                    task -> {
+-                        if (bat != null && bat.isValid()) {
+-                            online.hideEntity(plugin, bat);
+-                        }
+-                    },
+-                    null
+-            );
++            if (online.equals(pilot)) continue;
++            online.getScheduler().run(plugin, task -> {
++                if (bat != null && bat.isValid()) {
++                    online.hideEntity(plugin, bat);
++                }
++            }, null);
+         }
+     }
+ 
+     private void startFlight() {
+-
+         bat.getScheduler().runAtFixedRate(
+                 plugin,
+                 task -> {
+-
+                     if (destroyed) {
+                         task.cancel();
+                         return;
+                     }
+-
+-                    if (!pilot.isOnline()) {
++                    if (!pilot.isOnline() || pilot.isDead()) {
+                         task.cancel();
+-                        destroy();
++                        destroy(false);
+                         return;
+                     }
+-
+                     if (!bat.isValid()) {
+                         task.cancel();
+-                        destroy();
++                        destroy(false);
+                         return;
+                     }
+-
+                     updateFlight();
+                 },
+-                () -> {},
++                () -> destroy(false),
+                 1L,
+                 1L
+         );
+     }
+ 
+     private void updateFlight() {
+-
+         if (!bat.getPassengers().contains(pilot)) {
+-            bat.addPassenger(pilot);
++            destroy(false);
++            return;
+         }
+ 
+-        Location current =
+-                bat.getLocation();
+-
+-        Location pilotLocation =
+-                pilot.getLocation();
+-
+-        float yaw =
+-                pilotLocation.getYaw();
++        Location current = bat.getLocation();
++        Location pilotLocation = pilot.getLocation();
++        float yaw = pilotLocation.getYaw();
++        float pitch = pilotLocation.getPitch();
++        Vector direction = getDirection(yaw, pitch);
+ 
+-        float pitch =
+-                pilotLocation.getPitch();
+-
+-        Vector direction =
+-                getDirection(yaw, pitch);
+-
+-        /*
+-         * Shift — зависание.
+-         */
+         if (pilot.isSneaking()) {
+-
+-            bat.setVelocity(
+-                    new Vector(0, 0, 0)
+-            );
+-
++            bat.setVelocity(new Vector(0, 0, 0));
+             playFlightSound(current);
+-
+             spawnIdleParticles(current);
+-
+             syncDisplay(current, yaw, pitch);
+-
+             return;
+         }
+ 
+-        if (hasBlockCollision(
+-                current,
+-                direction
+-        )) {
+-
++        if (hasBlockCollision(current, direction)) {
+             explode(current);
+-
+             return;
+         }
+ 
+-        bat.setRotation(
+-                yaw,
+-                pitch
+-        );
+-
+-        bat.setVelocity(
+-                direction.multiply(SPEED)
+-        );
+-
+-        spawnFlightParticles(
+-                current,
+-                direction
+-        );
+-
++        bat.setRotation(yaw, pitch);
++        bat.setVelocity(direction.multiply(SPEED));
++        spawnFlightParticles(current, direction);
+         playFlightSound(current);
+-
+         syncDisplay(current, yaw, pitch);
+     }
+ 
+-    private void syncDisplay(
+-            Location location,
+-            float yaw,
+-            float pitch
+-    ) {
+-
+-        if (droneDisplay == null
+-                || !droneDisplay.isValid()) {
+-            return;
+-        }
+-
+-        droneDisplay.teleport(location);
++    private void syncDisplay(Location location, float yaw, float pitch) {
++        if (droneDisplay == null || !droneDisplay.isValid()) return;
++        droneDisplay.teleportAsync(location);
+         droneDisplay.setRotation(yaw, pitch);
+     }
+ 
+-    private Vector getDirection(
+-            float yaw,
+-            float pitch
+-    ) {
+-
+-        double yawRadians =
+-                Math.toRadians(yaw);
+-
+-        double pitchRadians =
+-                Math.toRadians(pitch);
+-
+-        double x =
+-                -Math.sin(yawRadians)
+-                        * Math.cos(pitchRadians);
+-
+-        double y =
+-                -Math.sin(pitchRadians);
+-
+-        double z =
+-                Math.cos(yawRadians)
+-                        * Math.cos(pitchRadians);
+-
+-        return new Vector(
+-                x,
+-                y,
+-                z
+-        ).normalize();
++    private Vector getDirection(float yaw, float pitch) {
++        double yawRadians = Math.toRadians(yaw);
++        double pitchRadians = Math.toRadians(pitch);
++        double x = -Math.sin(yawRadians) * Math.cos(pitchRadians);
++        double y = -Math.sin(pitchRadians);
++        double z = Math.cos(yawRadians) * Math.cos(pitchRadians);
++        return new Vector(x, y, z).normalize();
+     }
+ 
+-    private boolean hasBlockCollision(
+-            Location location,
+-            Vector direction
+-    ) {
+-
+-        World world =
+-                location.getWorld();
+-
+-        if (world == null) {
+-            return true;
+-        }
+-
+-        RayTraceResult result =
+-                world.rayTraceBlocks(
+-                        location,
+-                        direction,
+-                        COLLISION_DISTANCE,
+-                        org.bukkit.FluidCollisionMode.NEVER,
+-                        true
+-                );
+-
++    private boolean hasBlockCollision(Location location, Vector direction) {
++        World world = location.getWorld();
++        if (world == null) return true;
++        RayTraceResult result = world.rayTraceBlocks(
++                location,
++                direction,
++                COLLISION_DISTANCE,
++                org.bukkit.FluidCollisionMode.NEVER,
++                true
++        );
+         return result != null;
+     }
+ 
+     private void playFlightSound(Location location) {
+-        if (soundTick++ % SOUND_INTERVAL != 0) {
+-            return;
+-        }
+-
++        if (soundTick++ % SOUND_INTERVAL != 0) return;
+         World world = location.getWorld();
+-
+-        if (world == null) {
+-            return;
+-        }
+-
+-        world.playSound(
+-                location,
+-                Sound.ENTITY_BEE_LOOP,
+-                0.8F,
+-                SOUND_PITCH
+-        );
++        if (world == null) return;
++        world.playSound(location, Sound.ENTITY_BEE_LOOP, 0.8F, SOUND_PITCH);
+     }
+ 
+-    private void spawnFlightParticles(
+-            Location location,
+-            Vector direction
+-    ) {
+-
+-        World world =
+-                location.getWorld();
+-
+-        if (world == null) {
+-            return;
+-        }
+-
+-        Location trail =
+-                location.clone().add(
+-                        direction.clone().multiply(-0.5)
+-                );
+-
+-        world.spawnParticle(
+-                Particle.ELECTRIC_SPARK,
+-                trail,
+-                2,
+-                0.08,
+-                0.08,
+-                0.08,
+-                0.01
+-        );
+-
+-        world.spawnParticle(
+-                Particle.SMOKE,
+-                trail,
+-                1,
+-                0.04,
+-                0.04,
+-                0.04,
+-                0.01
+-        );
++    private void spawnFlightParticles(Location location, Vector direction) {
++        World world = location.getWorld();
++        if (world == null) return;
++        Location trail = location.clone().add(direction.clone().multiply(-0.5));
++        world.spawnParticle(Particle.ELECTRIC_SPARK, trail, 2, 0.08, 0.08, 0.08, 0.01);
++        world.spawnParticle(Particle.SMOKE, trail, 1, 0.04, 0.04, 0.04, 0.01);
+     }
+ 
+-    private void spawnIdleParticles(
+-            Location location
+-    ) {
+-
+-        World world =
+-                location.getWorld();
+-
+-        if (world == null) {
+-            return;
+-        }
+-
+-        world.spawnParticle(
+-                Particle.ELECTRIC_SPARK,
+-                location,
+-                1,
+-                0.15,
+-                0.08,
+-                0.15,
+-                0.01
+-        );
++    private void spawnIdleParticles(Location location) {
++        World world = location.getWorld();
++        if (world == null) return;
++        world.spawnParticle(Particle.ELECTRIC_SPARK, location, 1, 0.15, 0.08, 0.15, 0.01);
+     }
+ 
+     public void explode(Location location) {
+-
+-        if (destroyed) {
+-            return;
+-        }
+-
++        if (destroyed) return;
+         destroyed = true;
+ 
++        boolean shouldReturn = pilot.isOnline() && !pilot.isDead();
+         manager.unregister(pilot);
+-
+         cleanupEntities();
+-
+         spawnCrashEffect(location);
+ 
+-        Bukkit.getRegionScheduler().execute(
+-                plugin,
+-                location,
+-                () -> {
+-
+-                    World world =
+-                            location.getWorld();
+-
+-                    if (world == null) {
+-                        return;
+-                    }
+-
+-                    world.createExplosion(
+-                            location,
+-                            EXPLOSION_POWER,
+-                            false,
+-                            false
+-                    );
+-
+-                    ExplosionUtil.makeCrater(
+-                            plugin,
+-                            location,
+-                            4,
+-                            2,
+-                            "#FpvDrone"
+-                    );
+-                }
+-        );
++        Bukkit.getRegionScheduler().execute(plugin, location, () -> {
++            World world = location.getWorld();
++            if (world == null) return;
++            if (ProtectHook.canExplode(location, pilot)) {
++                world.createExplosion(location, EXPLOSION_POWER, false, false, pilot);
++            }
++            ExplosionUtil.makeCrater(plugin, location, 4, 2, "#FpvDrone", pilot, pilot);
++        });
+ 
+-        returnPilot();
++        if (shouldReturn) {
++            returnPilot();
++        }
+     }
+ 
+     public void destroy() {
++        destroy(true);
++    }
+ 
+-        if (destroyed) {
+-            return;
+-        }
+-
++    @Override
++    public void destroy(boolean returnToOrigin) {
++        if (destroyed) return;
+         destroyed = true;
+ 
++        boolean shouldReturn = returnToOrigin && pilot.isOnline() && !pilot.isDead();
+         manager.unregister(pilot);
+-
+         cleanupEntities();
+ 
+-        returnPilot();
++        if (shouldReturn) {
++            returnPilot();
++        }
+     }
+ 
+     private void cleanupEntities() {
+-
+-        if (bat != null && bat.isValid()) {
+-
+-            bat.removePassenger(pilot);
+-
+-            bat.remove();
++        Bat bRef = bat;
++        if (bRef != null && bRef.isValid()) {
++            if (plugin.isEnabled()) {
++                bRef.getScheduler().execute(plugin, () -> {
++                    if (bRef.isValid()) {
++                        bRef.removePassenger(pilot);
++                        bRef.remove();
++                    }
++                }, null, 1L);
++            } else {
++                bRef.removePassenger(pilot);
++                bRef.remove();
++            }
+         }
+ 
+-        if (droneDisplay != null
+-                && droneDisplay.isValid()) {
+-
+-            droneDisplay.remove();
++        ItemDisplay dRef = droneDisplay;
++        if (dRef != null && dRef.isValid()) {
++            if (plugin.isEnabled()) {
++                dRef.getScheduler().execute(plugin, () -> {
++                    if (dRef.isValid()) dRef.remove();
++                }, null, 1L);
++            } else {
++                dRef.remove();
++            }
+         }
+     }
+ 
+-    private void spawnCrashEffect(
+-            Location location
+-    ) {
+-
+-        World world =
+-                location.getWorld();
+-
+-        if (world == null) {
+-            return;
+-        }
++    private void spawnCrashEffect(Location location) {
++        World world = location.getWorld();
++        if (world == null) return;
+ 
+         for (int y = 0; y < 10; y++) {
+-
+-            Location particleLocation =
+-                    location.clone().add(
+-                            0,
+-                            y * 0.45,
+-                            0
+-                    );
+-
+-            world.spawnParticle(
+-                    Particle.CAMPFIRE_COSY_SMOKE,
+-                    particleLocation,
+-                    7,
+-                    0.45,
+-                    0.15,
+-                    0.45,
+-                    0.02
+-            );
+-
+-            world.spawnParticle(
+-                    Particle.ASH,
+-                    particleLocation,
+-                    10,
+-                    0.65,
+-                    0.15,
+-                    0.65,
+-                    0.03
+-            );
++            Location particleLocation = location.clone().add(0, y * 0.45, 0);
++            world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, particleLocation, 7, 0.45, 0.15, 0.45, 0.02);
++            world.spawnParticle(Particle.ASH, particleLocation, 10, 0.65, 0.15, 0.65, 0.03);
+         }
+-
+-        world.spawnParticle(
+-                Particle.LARGE_SMOKE,
+-                location,
+-                25,
+-                0.8,
+-                0.4,
+-                0.8,
+-                0.04
+-        );
+-
+-        world.playSound(
+-                location,
+-                Sound.ENTITY_GENERIC_EXPLODE,
+-                1.2F,
+-                0.8F
+-        );
++        world.spawnParticle(Particle.LARGE_SMOKE, location, 25, 0.8, 0.4, 0.8, 0.04);
++        world.playSound(location, Sound.ENTITY_GENERIC_EXPLODE, 1.2F, 0.8F);
+     }
+ 
+     private void returnPilot() {
+-
+-        if (!pilot.isOnline()) {
+-            return;
+-        }
+-
+-        pilot.teleportAsync(
+-                returnLocation
+-        );
++        if (!pilot.isOnline() || pilot.isDead()) return;
++        pilot.getScheduler().execute(plugin, () -> {
++            if (pilot.isOnline() && !pilot.isDead()) {
++                pilot.teleportAsync(returnLocation);
++            }
++        }, null, 1L);
+     }
+ 
+     public Bat getBat() {
+         return bat;
+     }
+ 
++    @Override
++    public Entity getMountEntity() {
++        return bat;
++    }
++
++    @Override
+     public Player getPilot() {
+         return pilot;
+     }
+ 
++    @Override
+     public boolean isDestroyed() {
+         return destroyed;
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 05945906635c2c71e5292572e859163c36f711d6 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:41:35 +0300
+Subject: [PATCH 10/30] make predator drone non-persistent and managed
+
+---
+ .../drone/MQ1PredatorDrone.java               | 272 +++++++-----------
+ 1 file changed, 107 insertions(+), 165 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/drone/MQ1PredatorDrone.java b/src/main/java/ru/millitarytheme/drone/MQ1PredatorDrone.java
+index 6a3f5d1..7483649 100644
+--- a/src/main/java/ru/millitarytheme/drone/MQ1PredatorDrone.java
++++ b/src/main/java/ru/millitarytheme/drone/MQ1PredatorDrone.java
+@@ -1,243 +1,156 @@
+ package ru.millitarytheme.drone;
+ 
++import net.kyori.adventure.text.Component;
++import net.kyori.adventure.text.format.NamedTextColor;
+ import org.bukkit.Bukkit;
+ import org.bukkit.Location;
+ import org.bukkit.Sound;
+ import org.bukkit.World;
++import org.bukkit.entity.Entity;
+ import org.bukkit.entity.EntityType;
+ import org.bukkit.entity.Phantom;
+ import org.bukkit.entity.Player;
+ import org.bukkit.util.Vector;
+-
+ import ru.millitarytheme.MillitaryTheme;
+ 
+-public final class MQ1PredatorDrone {
++import java.util.List;
++import java.util.concurrent.CopyOnWriteArrayList;
++
++public final class MQ1PredatorDrone implements ManagedDrone {
+ 
+     private static final double SPEED = 1.0;
+     private static final float SOUND_PITCH = 0.75F;
+-
+     private static final int MAX_BOMBS = 8;
+-
+     private static final long SOUND_INTERVAL = 20L;
+ 
+     private int soundTick = 0;
+ 
+     private final MillitaryTheme plugin;
++    private final DroneManager manager;
+     private final Player pilot;
++    private final Location spawnLocation;
++    private final List<PredatorBomb> activeBombs = new CopyOnWriteArrayList<>();
+ 
+     private Phantom phantom;
+-
+     private int bombsRemaining = MAX_BOMBS;
+-    private boolean destroyed;
+-    private long tickCounter;
+-
+-    public MQ1PredatorDrone(
+-            Player pilot,
+-            Location spawnLocation,
+-            MillitaryTheme plugin
+-    ) {
+-        this.plugin = plugin;
+-        this.pilot = pilot;
++    private volatile boolean destroyed;
+ 
+-        spawn(spawnLocation);
++    public MQ1PredatorDrone(Player pilot, Location spawnLocation, MillitaryTheme plugin) {
++        this(pilot, spawnLocation, plugin, plugin.getDroneManager());
+     }
+ 
+-    private void spawn(Location spawnLocation) {
+-
+-        Bukkit.getRegionScheduler().execute(
+-                plugin,
+-                spawnLocation,
+-                () -> {
+-
+-                    if (!pilot.isOnline()) {
+-                        return;
+-                    }
+-
+-                    World world = spawnLocation.getWorld();
+-
+-                    if (world == null) {
+-                        return;
+-                    }
+-
+-                    phantom = (Phantom) world.spawnEntity(
+-                            spawnLocation,
+-                            EntityType.PHANTOM
+-                    );
+-
+-                    setupPhantom();
+-
+-                    phantom.addPassenger(pilot);
+-
+-                    updateBombsDisplay();
++    public MQ1PredatorDrone(Player pilot, Location spawnLocation, MillitaryTheme plugin, DroneManager manager) {
++        this.plugin = plugin;
++        this.manager = manager;
++        this.pilot = pilot;
++        this.spawnLocation = spawnLocation.clone();
++    }
+ 
+-                    startFlight();
+-                }
+-        );
++    public void spawn() {
++        Bukkit.getRegionScheduler().execute(plugin, spawnLocation, () -> {
++            if (destroyed || !pilot.isOnline() || pilot.isDead()) {
++                if (manager != null) manager.unregister(pilot);
++                return;
++            }
++
++            World world = spawnLocation.getWorld();
++            if (world == null) {
++                if (manager != null) manager.unregister(pilot);
++                return;
++            }
++
++            phantom = (Phantom) world.spawnEntity(spawnLocation, EntityType.PHANTOM);
++            setupPhantom();
++            phantom.addPassenger(pilot);
++            updateBombsDisplay();
++            startFlight();
++        });
+     }
+ 
+     private void setupPhantom() {
+-
+-        // Размер Predator.
+         phantom.setSize(15);
+-
+-        // Не горит на солнце.
+         phantom.setShouldBurnInDay(false);
+-
+-        // AI НЕ отключаем.
+         phantom.setGravity(false);
+         phantom.setInvulnerable(false);
+         phantom.setSilent(false);
+-        phantom.setPersistent(true);
++        phantom.setPersistent(false);
+     }
+ 
+     private void startFlight() {
+-
+         phantom.getScheduler().runAtFixedRate(
+                 plugin,
+                 task -> {
+-
+                     if (destroyed) {
+                         task.cancel();
+                         return;
+                     }
+-
+-                    if (!pilot.isOnline()) {
++                    if (!pilot.isOnline() || pilot.isDead()) {
+                         task.cancel();
+-                        destroy();
++                        destroy(false);
+                         return;
+                     }
+-
+                     if (!phantom.isValid()) {
+                         task.cancel();
+-                        destroy();
++                        destroy(false);
+                         return;
+                     }
+-
+-                    tickCounter++;
+-
+                     updateFlight();
+                 },
+-                () -> {
+-                    // Phantom больше недоступен.
+-                },
++                () -> destroy(false),
+                 1L,
+                 1L
+         );
+     }
+ 
+     private void updateFlight() {
++        if (!phantom.getPassengers().contains(pilot)) {
++            destroy(false);
++            return;
++        }
+ 
+         Location pilotLocation = pilot.getLocation();
+-
+         float yaw = pilotLocation.getYaw();
+         float pitch = pilotLocation.getPitch();
++        Vector direction = getDirection(yaw, pitch);
+ 
+-        Vector direction = getDirection(
+-                yaw,
+-                pitch
+-        );
+-
+-        // Predator смотрит туда же,
+-        // куда смотрит игрок.
+-        phantom.setRotation(
+-                yaw,
+-                pitch
+-        );
+-
+-        // Постоянное движение вперёд.
+-        phantom.setVelocity(
+-                direction.multiply(SPEED)
+-        );
++        phantom.setRotation(yaw, pitch);
++        phantom.setVelocity(direction.multiply(SPEED));
+ 
+-        // Поддерживаем непрерывный звук во время полёта.
+         soundTick++;
+-
+         if (soundTick >= SOUND_INTERVAL) {
+-
+             soundTick = 0;
+-
+             World world = phantom.getWorld();
+-
+-            world.playSound(
+-                    phantom,
+-                    Sound.ENTITY_BEE_LOOP,
+-                    0.8F,
+-                    SOUND_PITCH
+-            );
++            world.playSound(phantom, Sound.ENTITY_BEE_LOOP, 0.8F, SOUND_PITCH);
+         }
+     }
+ 
+-    private Vector getDirection(
+-            float yaw,
+-            float pitch
+-    ) {
+-
+-        double yawRadians =
+-                Math.toRadians(yaw);
+-
+-        double pitchRadians =
+-                Math.toRadians(pitch);
+-
+-        double x =
+-                -Math.sin(yawRadians)
+-                        * Math.cos(pitchRadians);
+-
+-        double y =
+-                -Math.sin(pitchRadians);
+-
+-        double z =
+-                Math.cos(yawRadians)
+-                        * Math.cos(pitchRadians);
+-
+-        return new Vector(
+-                x,
+-                y,
+-                z
+-        ).normalize();
++    private Vector getDirection(float yaw, float pitch) {
++        double yawRadians = Math.toRadians(yaw);
++        double pitchRadians = Math.toRadians(pitch);
++        double x = -Math.sin(yawRadians) * Math.cos(pitchRadians);
++        double y = -Math.sin(pitchRadians);
++        double z = Math.cos(yawRadians) * Math.cos(pitchRadians);
++        return new Vector(x, y, z).normalize();
+     }
+ 
+     public void dropBomb() {
++        if (destroyed || bombsRemaining <= 0) return;
++        if (phantom == null || !phantom.isValid()) return;
+ 
+-        if (destroyed) {
+-            return;
+-        }
+-
+-        if (bombsRemaining <= 0) {
+-            return;
+-        }
+-
+-        if (phantom == null || !phantom.isValid()) {
+-            return;
+-        }
+-
+-        Location bombLocation =
+-                phantom.getLocation()
+-                        .clone()
+-                        .add(0, -2.0, 0);
+-
+-        new PredatorBomb(
+-                plugin,
+-                bombLocation,
+-                pilot
+-        );
+-
++        Location bombLocation = phantom.getLocation().clone().add(0, -2.0, 0);
++        PredatorBomb bomb = new PredatorBomb(plugin, bombLocation, pilot);
++        activeBombs.add(bomb);
++        activeBombs.removeIf(PredatorBomb::hasExploded);
+         bombsRemaining--;
+-
+         updateBombsDisplay();
+     }
+ 
+     private void updateBombsDisplay() {
+-
+-        if (!pilot.isOnline()) {
+-            return;
+-        }
+-
+-        pilot.sendActionBar(
+-                "§7Бомбы: §f"
+-                        + bombsRemaining
+-                        + "§7/§f"
+-                        + MAX_BOMBS
+-        );
++        if (!pilot.isOnline()) return;
++        pilot.sendActionBar(Component.text("Бомбы: ", NamedTextColor.GRAY)
++                .append(Component.text(bombsRemaining, NamedTextColor.WHITE))
++                .append(Component.text("/", NamedTextColor.GRAY))
++                .append(Component.text(MAX_BOMBS, NamedTextColor.WHITE)));
+     }
+ 
+     public int getBombsRemaining() {
+@@ -248,33 +161,62 @@ public final class MQ1PredatorDrone {
+         return phantom;
+     }
+ 
++    @Override
++    public Entity getMountEntity() {
++        return phantom;
++    }
++
++    @Override
+     public Player getPilot() {
+         return pilot;
+     }
+ 
++    @Override
+     public boolean isDestroyed() {
+         return destroyed;
+     }
+ 
+     public void destroy() {
++        destroy(false);
++    }
+ 
+-        if (destroyed) {
+-            return;
+-        }
+-
++    @Override
++    public void destroy(boolean returnPilot) {
++        if (destroyed) return;
+         destroyed = true;
+ 
+-        if (phantom != null && phantom.isValid()) {
+-            phantom.removePassenger(pilot);
+-            phantom.remove();
++        if (manager != null) {
++            manager.unregister(pilot);
++        }
++
++        for (PredatorBomb bomb : activeBombs) {
++            if (!bomb.hasExploded()) {
++                bomb.remove();
++            }
++        }
++        activeBombs.clear();
++
++        Phantom pRef = phantom;
++        if (pRef != null && pRef.isValid()) {
++            if (plugin.isEnabled()) {
++                pRef.getScheduler().execute(plugin, () -> {
++                    if (pRef.isValid()) {
++                        pRef.removePassenger(pilot);
++                        pRef.remove();
++                    }
++                }, null, 1L);
++            } else {
++                pRef.removePassenger(pilot);
++                pRef.remove();
++            }
+         }
+ 
+         if (pilot.isOnline()) {
+-            pilot.sendActionBar("");
++            pilot.sendActionBar(Component.empty());
+         }
+     }
+ 
+     public void handleLeftClick() {
+         dropBomb();
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 19434c4d03793bb52812ced040d0b99a20c774fe Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:42:10 +0300
+Subject: [PATCH 11/30] unify all drone types in thread-safe manager
+
+---
+ .../ru/millitarytheme/drone/DroneManager.java | 129 +++++++-----------
+ 1 file changed, 50 insertions(+), 79 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/drone/DroneManager.java b/src/main/java/ru/millitarytheme/drone/DroneManager.java
+index 47e506a..90496b8 100644
+--- a/src/main/java/ru/millitarytheme/drone/DroneManager.java
++++ b/src/main/java/ru/millitarytheme/drone/DroneManager.java
+@@ -1,129 +1,100 @@
+ package ru.millitarytheme.drone;
+ 
++import org.bukkit.Location;
++import org.bukkit.entity.Player;
++import ru.millitarytheme.MillitaryTheme;
++
+ import java.util.Collection;
+-import java.util.HashMap;
++import java.util.List;
+ import java.util.Map;
+ import java.util.UUID;
+-
+-import org.bukkit.entity.Player;
+-import org.bukkit.plugin.java.JavaPlugin;
+-import ru.millitarytheme.MillitaryTheme;
++import java.util.concurrent.ConcurrentHashMap;
+ 
+ public final class DroneManager {
+ 
+     private final MillitaryTheme plugin;
+-
+-    private final Map<UUID, Drone> drones = new HashMap<>();
+-
+-    private final Map<UUID, FpvDrone> fpvDrones = new HashMap<>();
++    private final Map<UUID, ManagedDrone> drones = new ConcurrentHashMap<>();
+ 
+     public DroneManager(MillitaryTheme plugin) {
+         this.plugin = plugin;
+     }
+ 
+     public Drone launch(Player player) {
+-
+-        if (hasDrone(player)) {
++        Drone drone = new Drone(plugin, this, player);
++        if (drones.putIfAbsent(player.getUniqueId(), drone) != null) {
+             return null;
+         }
+-
+-        Drone drone = new Drone(
+-                plugin,
+-                this,
+-                player
+-        );
+-
+-        drones.put(
+-                player.getUniqueId(),
+-                drone
+-        );
+-
+         drone.spawn();
+-
+         return drone;
+     }
+ 
+     public FpvDrone launchFpv(Player player) {
+-
+-    if (hasDrone(player)) {
+-        return null;
++        FpvDrone drone = new FpvDrone(plugin, this, player);
++        if (drones.putIfAbsent(player.getUniqueId(), drone) != null) {
++            return null;
++        }
++        drone.spawn();
++        return drone;
+     }
+ 
+-    FpvDrone drone =
+-            new FpvDrone(
+-                    plugin,
+-                    this,
+-                    player
+-            );
+-
+-    fpvDrones.put(
+-            player.getUniqueId(),
+-            drone
+-    );
++    public MQ1PredatorDrone launchPredator(Player player) {
++        Location location = player.getLocation().clone().add(0, 5, 0);
++        MQ1PredatorDrone predator = new MQ1PredatorDrone(player, location, plugin, this);
++        if (drones.putIfAbsent(player.getUniqueId(), predator) != null) {
++            return null;
++        }
++        predator.spawn();
++        return predator;
++    }
+ 
+-    drone.spawn();
++    public void destroy(Player player, boolean returnPilot) {
++        destroy(player.getUniqueId(), returnPilot);
++    }
+ 
+-    return drone;
+-}
++    public void destroy(UUID playerId, boolean returnPilot) {
++        ManagedDrone drone = drones.remove(playerId);
++        if (drone != null) {
++            drone.destroy(returnPilot);
++        }
++    }
+ 
+     public void remove(Player player) {
+-        remove(player.getUniqueId());
++        destroy(player.getUniqueId(), true);
+     }
+ 
+     public void remove(UUID playerId) {
+-
+-        Drone drone =
+-                drones.remove(playerId);
+-
+-        if (drone != null) {
+-            drone.destroy();
+-        }
++        destroy(playerId, true);
+     }
+ 
+-    /*
+-     * Удаляет дрон из менеджера,
+-     * но не вызывает destroy() повторно.
+-     */
+     public void unregister(Player player) {
+-
+-    UUID uuid =
+-            player.getUniqueId();
+-
+-    drones.remove(uuid);
+-    fpvDrones.remove(uuid);
+-}
++        drones.remove(player.getUniqueId());
++    }
+ 
+     public void unregister(UUID playerId) {
+         drones.remove(playerId);
+     }
+ 
+-    public Drone getDrone(Player player) {
+-        return drones.get(
+-                player.getUniqueId()
+-        );
++    public ManagedDrone getDrone(Player player) {
++        return drones.get(player.getUniqueId());
+     }
+ 
+-    public boolean hasDrone(Player player) {
+-
+-    UUID uuid =
+-            player.getUniqueId();
++    public MQ1PredatorDrone getPredator(Player player) {
++        ManagedDrone drone = drones.get(player.getUniqueId());
++        return (drone instanceof MQ1PredatorDrone predator) ? predator : null;
++    }
+ 
+-    return drones.containsKey(uuid)
+-            || fpvDrones.containsKey(uuid);
+-}
++    public boolean hasDrone(Player player) {
++        return drones.containsKey(player.getUniqueId());
++    }
+ 
+-    public Collection<Drone> getDrones() {
++    public Collection<ManagedDrone> getDrones() {
+         return drones.values();
+     }
+ 
+     public void shutdown() {
+-
+-        for (Drone drone :
+-                drones.values()) {
+-
+-            drone.destroy();
++        for (ManagedDrone drone : List.copyOf(drones.values())) {
++            drone.destroy(false);
+         }
+-
+         drones.clear();
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 09b226f92db3ac6902eed30c3c900cc80949eb21 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:42:10 +0300
+Subject: [PATCH 12/30] destroy active drones on death teleport and dismount
+
+---
+ .../listener/DroneListener.java               | 65 ++++++++++---------
+ 1 file changed, 35 insertions(+), 30 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/listener/DroneListener.java b/src/main/java/ru/millitarytheme/listener/DroneListener.java
+index c681217..9451a4c 100644
+--- a/src/main/java/ru/millitarytheme/listener/DroneListener.java
++++ b/src/main/java/ru/millitarytheme/listener/DroneListener.java
+@@ -1,13 +1,19 @@
+ package ru.millitarytheme.listener;
+ 
+ import org.bukkit.entity.Entity;
+-import org.bukkit.entity.Phantom;
++import org.bukkit.entity.Player;
+ import org.bukkit.event.EventHandler;
++import org.bukkit.event.EventPriority;
+ import org.bukkit.event.Listener;
+ import org.bukkit.event.entity.EntityDeathEvent;
++import org.bukkit.event.entity.EntityDismountEvent;
++import org.bukkit.event.entity.PlayerDeathEvent;
+ import org.bukkit.event.player.PlayerQuitEvent;
+-import ru.millitarytheme.drone.Drone;
++import org.bukkit.event.player.PlayerTeleportEvent;
+ import ru.millitarytheme.drone.DroneManager;
++import ru.millitarytheme.drone.ManagedDrone;
++
++import java.util.List;
+ 
+ public final class DroneListener implements Listener {
+ 
+@@ -19,41 +25,40 @@ public final class DroneListener implements Listener {
+ 
+     @EventHandler
+     public void onEntityDeath(EntityDeathEvent event) {
+-
+-        Entity entity =
+-                event.getEntity();
+-
+-        if (!(entity instanceof Phantom phantom)) {
+-            return;
+-        }
+-
+-        for (Drone drone : droneManagerSnapshot()) {
+-
+-            if (drone.getPhantom() != phantom) {
+-                continue;
+-            }
+-
+-            droneManager.remove(
+-                    drone.getPilot()
+-            );
+-
++        Entity entity = event.getEntity();
++        for (ManagedDrone drone : List.copyOf(droneManager.getDrones())) {
++            if (drone.getMountEntity() != entity) continue;
++            droneManager.destroy(drone.getPilot(), false);
+             event.getDrops().clear();
+             event.setDroppedExp(0);
+-
+             return;
+         }
+     }
+ 
+-    @EventHandler
++    @EventHandler(priority = EventPriority.MONITOR)
++    public void onPlayerDeath(PlayerDeathEvent event) {
++        droneManager.destroy(event.getEntity(), false);
++    }
++
++    @EventHandler(priority = EventPriority.MONITOR)
+     public void onPlayerQuit(PlayerQuitEvent event) {
+-        droneManager.remove(
+-                event.getPlayer()
+-        );
++        droneManager.destroy(event.getPlayer(), false);
+     }
+ 
+-    private Iterable<Drone> droneManagerSnapshot() {
+-        return java.util.List.copyOf(
+-                droneManager.getDrones()
+-        );
++    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
++    public void onPlayerTeleport(PlayerTeleportEvent event) {
++        Player player = event.getPlayer();
++        if (droneManager.hasDrone(player)) {
++            droneManager.destroy(player, false);
++        }
++    }
++
++    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
++    public void onDismount(EntityDismountEvent event) {
++        if (!(event.getEntity() instanceof Player player)) return;
++        ManagedDrone drone = droneManager.getDrone(player);
++        if (drone != null && drone.getMountEntity() == event.getDismounted()) {
++            droneManager.destroy(player, false);
++        }
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 4c989100c196327b88e9a1bf7b32bbcf87ebdeae Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:42:10 +0300
+Subject: [PATCH 13/30] route predator bomb input through drone manager
+
+---
+ .../listener/PredatorListener.java            | 22 ++++++++-----------
+ 1 file changed, 9 insertions(+), 13 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/listener/PredatorListener.java b/src/main/java/ru/millitarytheme/listener/PredatorListener.java
+index a45685a..ba863f2 100644
+--- a/src/main/java/ru/millitarytheme/listener/PredatorListener.java
++++ b/src/main/java/ru/millitarytheme/listener/PredatorListener.java
+@@ -1,33 +1,29 @@
+ package ru.millitarytheme.listener;
+ 
+-import org.bukkit.entity.Player;
+ import org.bukkit.event.EventHandler;
+ import org.bukkit.event.Listener;
+ import org.bukkit.event.block.Action;
+ import org.bukkit.event.player.PlayerInteractEvent;
+-
++import ru.millitarytheme.drone.DroneManager;
+ import ru.millitarytheme.drone.MQ1PredatorDrone;
+ 
+ public final class PredatorListener implements Listener {
+ 
+-    private final MQ1PredatorDrone predator;
++    private final DroneManager droneManager;
+ 
+-    public PredatorListener(MQ1PredatorDrone predator) {
+-        this.predator = predator;
++    public PredatorListener(DroneManager droneManager) {
++        this.droneManager = droneManager;
+     }
+ 
+     @EventHandler
+     public void onPlayerInteract(PlayerInteractEvent event) {
+-
+-        if (!event.getPlayer().equals(predator.getPilot())) {
+-            return;
+-        }
+-
+         if (event.getAction() != Action.LEFT_CLICK_AIR
+                 && event.getAction() != Action.LEFT_CLICK_BLOCK) {
+             return;
+         }
+-
+-        predator.handleLeftClick();
++        MQ1PredatorDrone predator = droneManager.getPredator(event.getPlayer());
++        if (predator != null) {
++            predator.handleLeftClick();
++        }
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From c0e914db51a53a95768bda9faa5016ffb7647f12 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:42:10 +0300
+Subject: [PATCH 14/30] register predator launch and refund failed withdrawal
+
+---
+ .../millitarytheme/command/DroneCommand.java  | 160 ++++--------------
+ 1 file changed, 36 insertions(+), 124 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/command/DroneCommand.java b/src/main/java/ru/millitarytheme/command/DroneCommand.java
+index 2ef6435..34b8c97 100644
+--- a/src/main/java/ru/millitarytheme/command/DroneCommand.java
++++ b/src/main/java/ru/millitarytheme/command/DroneCommand.java
+@@ -1,43 +1,30 @@
+ package ru.millitarytheme.command;
+ 
+-import org.bukkit.Location;
+ import org.bukkit.command.Command;
+ import org.bukkit.command.CommandExecutor;
+ import org.bukkit.command.CommandSender;
+ import org.bukkit.entity.Player;
+-
+ import ru.millitarytheme.EconomyManager;
+ import ru.millitarytheme.MillitaryTheme;
+-import ru.millitarytheme.drone.Drone;
+ import ru.millitarytheme.drone.DroneManager;
+-import ru.millitarytheme.drone.FpvDrone;
+-import ru.millitarytheme.drone.MQ1PredatorDrone;
++import ru.millitarytheme.drone.ManagedDrone;
+ 
+ public final class DroneCommand implements CommandExecutor {
+ 
++    private static final double SHAHED_PRICE = 20000.0;
++    private static final double FPV_PRICE = 10000.0;
++    private static final double PREDATOR_PRICE = 45000.0;
++
+     private final DroneManager droneManager;
+-    private final MillitaryTheme plugin;
+ 
+-    public DroneCommand(
+-            DroneManager droneManager,
+-            MillitaryTheme plugin
+-    ) {
++    public DroneCommand(DroneManager droneManager, MillitaryTheme plugin) {
+         this.droneManager = droneManager;
+-        this.plugin = plugin;
+     }
+ 
+     @Override
+-    public boolean onCommand(
+-            CommandSender sender,
+-            Command command,
+-            String label,
+-            String[] args
+-    ) {
+-
++    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+         if (!(sender instanceof Player player)) {
+-            sender.sendMessage(
+-                    "Команду может использовать только игрок."
+-            );
++            sender.sendMessage("Команду может использовать только игрок.");
+             return true;
+         }
+ 
+@@ -47,117 +34,42 @@ public final class DroneCommand implements CommandExecutor {
+         }
+ 
+         if (droneManager.hasDrone(player)) {
+-            player.sendMessage(
+-                    "У тебя уже есть активный дрон."
+-            );
++            player.sendMessage("У тебя уже есть активный дрон.");
+             return true;
+         }
+ 
+-        /*
+-         * Shahed-дрон.
+-         */
+-        if (args[0].equalsIgnoreCase("shahed")) {
+-
+-            if (!EconomyManager.canAfford(player, 20000)) {
+-                player.sendMessage("У вас нет 20 тысяч единиц валюты для запуска шахеда!");
+-                return true;
+-            }
+-
+-            EconomyManager.withdraw(player, 20000);
+-
+-            Drone drone = droneManager.launch(player);
+-
+-            if (drone == null) {
+-                player.sendMessage(
+-                        "Не удалось запустить Shahed."
+-                );
+-                return true;
+-            }
+-
+-            player.sendMessage(
+-                    "Shahed запущен."
+-            );
+-
+-            return true;
++        String type = args[0].toLowerCase();
++        switch (type) {
++            case "shahed" -> launchWithPayment(player, SHAHED_PRICE, "Shahed", () -> droneManager.launch(player));
++            case "fpv" -> launchWithPayment(player, FPV_PRICE, "FPV-дрон", () -> droneManager.launchFpv(player));
++            case "predator" -> launchWithPayment(player, PREDATOR_PRICE, "MQ-1 Predator", () -> droneManager.launchPredator(player));
++            default -> sendUsage(player);
+         }
++        return true;
++    }
+ 
+-        /*
+-         * FPV-дрон.
+-         */
+-        if (args[0].equalsIgnoreCase("fpv")) {
+-
+-            if (!EconomyManager.canAfford(player, 10000)) {
+-                player.sendMessage("У вас нет 10 тысяч единиц валюты для запуска шахеда!");
+-                return true;
+-            }
+-
+-            EconomyManager.withdraw(player, 10000);
+-
+-            FpvDrone drone = droneManager.launchFpv(player);
+-
+-            if (drone == null) {
+-                player.sendMessage(
+-                        "Не удалось запустить FPV-дрон."
+-                );
+-                return true;
+-            }
+-
+-            player.sendMessage(
+-                    "FPV-дрон запущен."
+-            );
+-
+-            return true;
++    private void launchWithPayment(Player player, double price, String label, java.util.function.Supplier<ManagedDrone> launcher) {
++        if (!EconomyManager.canAfford(player, price)) {
++            player.sendMessage("Недостаточно средств (" + (long) price + ") для запуска " + label + ".");
++            return;
+         }
+-
+-        /*
+-         * MQ-1 Predator.
+-         */
+-        if (args[0].equalsIgnoreCase("predator")) {
+-
+-            if (!EconomyManager.canAfford(player, 45000)) {
+-                player.sendMessage("У вас нет 45 тысяч единиц валюты для запуска шахеда!");
+-                return true;
+-            }
+-
+-            EconomyManager.withdraw(player, 45000);
+-
+-            Location location = player.getLocation()
+-                    .clone()
+-                    .add(0, 5, 0);
+-
+-            new MQ1PredatorDrone(
+-                    player,
+-                    location,
+-                    plugin
+-            );
+-
+-            player.sendMessage(
+-                    "MQ-1 Predator запущен."
+-            );
+-
+-            return true;
++        if (!EconomyManager.withdraw(player, price)) {
++            player.sendMessage("Не удалось списать средства.");
++            return;
+         }
+-
+-        sendUsage(player);
+-        return true;
++        ManagedDrone drone = launcher.get();
++        if (drone == null) {
++            EconomyManager.deposit(player, price);
++            player.sendMessage("Не удалось запустить " + label + ". Средства возвращены.");
++            return;
++        }
++        player.sendMessage(label + " запущен.");
+     }
+ 
+     private void sendUsage(Player player) {
+-
+-        player.sendMessage(
+-                "Использование:"
+-        );
+-
+-        player.sendMessage(
+-                "/drone shahed"
+-        );
+-
+-        player.sendMessage(
+-                "/drone fpv"
+-        );
+-
+-        player.sendMessage(
+-                "/drone predator"
+-        );
++        player.sendMessage("Использование:");
++        player.sendMessage("/drone shahed");
++        player.sendMessage("/drone fpv");
++        player.sendMessage("/drone predator");
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 2cbbb8d1f03a91e13593a8a89415be5530ec8714 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:42:41 +0300
+Subject: [PATCH 15/30] add gun raytrace spawn and bullet cleanup helper
+
+---
+ .../java/ru/millitarytheme/guns/GunUtil.java  | 79 +++++++++++++++++++
+ 1 file changed, 79 insertions(+)
+ create mode 100644 src/main/java/ru/millitarytheme/guns/GunUtil.java
+
+diff --git a/src/main/java/ru/millitarytheme/guns/GunUtil.java b/src/main/java/ru/millitarytheme/guns/GunUtil.java
+new file mode 100644
+index 0000000..854240c
+--- /dev/null
++++ b/src/main/java/ru/millitarytheme/guns/GunUtil.java
+@@ -0,0 +1,79 @@
++package ru.millitarytheme.guns;
++
++import org.bukkit.FluidCollisionMode;
++import org.bukkit.Location;
++import org.bukkit.NamespacedKey;
++import org.bukkit.World;
++import org.bukkit.entity.Projectile;
++import org.bukkit.inventory.ItemStack;
++import org.bukkit.inventory.meta.ItemMeta;
++import org.bukkit.persistence.PersistentDataContainer;
++import org.bukkit.persistence.PersistentDataType;
++import org.bukkit.plugin.Plugin;
++import org.bukkit.util.RayTraceResult;
++import org.bukkit.util.Vector;
++
++import java.util.List;
++
++public final class GunUtil {
++
++    private static final List<String> WEAPON_KEYS = List.of(
++            "ak_weapon",
++            "pistol_weapon",
++            "shotgun_weapon",
++            "sniper_weapon",
++            "rpg_weapon",
++            "flamethrower_weapon"
++    );
++
++    private GunUtil() {
++    }
++
++    public static boolean isCustomWeapon(Plugin plugin, ItemStack item) {
++        if (item == null || item.getType().isAir()) return false;
++        ItemMeta meta = item.getItemMeta();
++        if (meta == null) return false;
++        PersistentDataContainer pdc = meta.getPersistentDataContainer();
++        for (String keyName : WEAPON_KEYS) {
++            if (pdc.has(new NamespacedKey(plugin, keyName), PersistentDataType.BYTE)) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    public static boolean hasAnyBulletKey(Plugin plugin, Projectile projectile) {
++        PersistentDataContainer pdc = projectile.getPersistentDataContainer();
++        for (String keyName : List.of("ak_weapon", "pistol_weapon", "shotgun_weapon", "sniper_weapon")) {
++            if (pdc.has(new NamespacedKey(plugin, keyName), PersistentDataType.BYTE)) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    public static Location safeBulletSpawn(Location eye, Vector dir, double desiredOffset) {
++        World world = eye.getWorld();
++        if (world == null) return null;
++
++        RayTraceResult hit = world.rayTraceBlocks(eye, dir, desiredOffset, FluidCollisionMode.NEVER, true);
++        if (hit == null) {
++            return eye.clone().add(dir.clone().multiply(desiredOffset));
++        }
++
++        double hitDist = hit.getHitPosition().distance(eye.toVector());
++        if (hitDist <= 0.35) {
++            return null;
++        }
++        return eye.clone().add(dir.clone().multiply(Math.max(0.1, hitDist - 0.15)));
++    }
++
++    public static void scheduleBulletCleanup(Plugin plugin, Projectile projectile, long maxTicks) {
++        projectile.setPersistent(false);
++        projectile.getScheduler().runDelayed(plugin, task -> {
++            if (!projectile.isDead() && projectile.isValid()) {
++                projectile.remove();
++            }
++        }, null, maxTicks);
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From cfc30876e038d10dafa380bcbd5dcc5510d0f3f2 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:42:41 +0300
+Subject: [PATCH 16/30] block enchanting anvil and lingering gun bullets
+
+---
+ .../listener/GunGuardListener.java            | 74 +++++++++++++++++++
+ 1 file changed, 74 insertions(+)
+ create mode 100644 src/main/java/ru/millitarytheme/listener/GunGuardListener.java
+
+diff --git a/src/main/java/ru/millitarytheme/listener/GunGuardListener.java b/src/main/java/ru/millitarytheme/listener/GunGuardListener.java
+new file mode 100644
+index 0000000..852d94f
+--- /dev/null
++++ b/src/main/java/ru/millitarytheme/listener/GunGuardListener.java
+@@ -0,0 +1,74 @@
++package ru.millitarytheme.listener;
++
++import org.bukkit.entity.Projectile;
++import org.bukkit.event.EventHandler;
++import org.bukkit.event.EventPriority;
++import org.bukkit.event.Listener;
++import org.bukkit.event.enchantment.EnchantItemEvent;
++import org.bukkit.event.enchantment.PrepareItemEnchantEvent;
++import org.bukkit.event.entity.ProjectileHitEvent;
++import org.bukkit.event.inventory.PrepareAnvilEvent;
++import org.bukkit.event.inventory.PrepareGrindstoneEvent;
++import org.bukkit.event.inventory.PrepareItemCraftEvent;
++import org.bukkit.inventory.ItemStack;
++import org.bukkit.plugin.Plugin;
++import ru.millitarytheme.guns.GunUtil;
++
++public final class GunGuardListener implements Listener {
++
++    private final Plugin plugin;
++
++    public GunGuardListener(Plugin plugin) {
++        this.plugin = plugin;
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
++    public void onPrepareEnchant(PrepareItemEnchantEvent event) {
++        if (GunUtil.isCustomWeapon(plugin, event.getItem())) {
++            event.setCancelled(true);
++        }
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
++    public void onEnchant(EnchantItemEvent event) {
++        if (GunUtil.isCustomWeapon(plugin, event.getItem())) {
++            event.setCancelled(true);
++        }
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST)
++    public void onPrepareAnvil(PrepareAnvilEvent event) {
++        ItemStack first = event.getInventory().getFirstItem();
++        ItemStack second = event.getInventory().getSecondItem();
++        if (GunUtil.isCustomWeapon(plugin, first) || GunUtil.isCustomWeapon(plugin, second)) {
++            event.setResult(null);
++        }
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST)
++    public void onPrepareGrindstone(PrepareGrindstoneEvent event) {
++        ItemStack upper = event.getInventory().getUpperItem();
++        ItemStack lower = event.getInventory().getLowerItem();
++        if (GunUtil.isCustomWeapon(plugin, upper) || GunUtil.isCustomWeapon(plugin, lower)) {
++            event.setResult(null);
++        }
++    }
++
++    @EventHandler(priority = EventPriority.HIGHEST)
++    public void onPrepareCraft(PrepareItemCraftEvent event) {
++        for (ItemStack item : event.getInventory().getMatrix()) {
++            if (GunUtil.isCustomWeapon(plugin, item)) {
++                event.getInventory().setResult(null);
++                return;
++            }
++        }
++    }
++
++    @EventHandler(priority = EventPriority.MONITOR)
++    public void onProjectileHit(ProjectileHitEvent event) {
++        Projectile projectile = event.getEntity();
++        if (event.getHitBlock() != null && GunUtil.hasAnyBulletKey(plugin, projectile)) {
++            projectile.remove();
++        }
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From 69b8984cd925191dfc226a92eefa54cce4c50a2a Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:43:24 +0300
+Subject: [PATCH 17/30] fix ak wall shoot cooldown spam and bullet cleanup
+
+---
+ src/main/java/ru/millitarytheme/guns/AK.java | 291 ++++++++++---------
+ 1 file changed, 150 insertions(+), 141 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/guns/AK.java b/src/main/java/ru/millitarytheme/guns/AK.java
+index 63d1b74..7c585cc 100644
+--- a/src/main/java/ru/millitarytheme/guns/AK.java
++++ b/src/main/java/ru/millitarytheme/guns/AK.java
+@@ -1,141 +1,150 @@
+-package ru.millitarytheme.guns;
+-
+-import org.bukkit.Location;
+-import org.bukkit.Material;
+-import org.bukkit.NamespacedKey;
+-import org.bukkit.entity.Arrow;
+-import org.bukkit.entity.Player;
+-import org.bukkit.event.EventHandler;
+-import org.bukkit.event.Listener;
+-import org.bukkit.event.block.Action;
+-import org.bukkit.event.entity.EntityDamageByEntityEvent;
+-import org.bukkit.event.entity.EntityShootBowEvent;
+-import org.bukkit.event.player.PlayerInteractEvent;
+-import org.bukkit.event.player.PlayerQuitEvent;
+-import org.bukkit.inventory.ItemStack;
+-import org.bukkit.inventory.meta.ItemMeta;
+-import org.bukkit.persistence.PersistentDataType;
+-import org.bukkit.plugin.java.JavaPlugin;
+-import org.bukkit.util.Vector;
+-
+-import java.util.HashSet;
+-import java.util.Set;
+-import java.util.UUID;
+-
+-public class AK implements Listener {
+-
+-    private static final double BULLET_SPEED = 4.5;
+-    private static final double DAMAGE = 4.0;
+-    private static final long FIRE_INTERVAL = 4L;
+-    private static final double SPREAD = 0.02;
+-
+-    private final NamespacedKey akKey;
+-    private final NamespacedKey modelKey;
+-    private final JavaPlugin plugin;
+-    private final Set<UUID> firing = new HashSet<>();
+-
+-    public AK(JavaPlugin plugin) {
+-        this.plugin = plugin;
+-        this.akKey = new NamespacedKey(plugin, "ak_weapon");
+-        this.modelKey = new NamespacedKey("militarytheme", "ak_model");
+-    }
+-
+-    public void giveAK(Player player) {
+-        ItemStack bow = new ItemStack(Material.BOW);
+-        ItemMeta meta = bow.getItemMeta();
+-        if (meta != null) {
+-            meta.setDisplayName("§6АК");
+-            meta.setItemModel(modelKey);
+-            meta.getPersistentDataContainer().set(akKey, PersistentDataType.BYTE, (byte) 1);
+-            bow.setItemMeta(meta);
+-        }
+-        player.getInventory().addItem(bow);
+-    }
+-
+-    private boolean isAK(ItemStack item) {
+-        if (item == null || item.getType() != Material.BOW) return false;
+-        ItemMeta meta = item.getItemMeta();
+-        return meta != null && meta.getPersistentDataContainer().has(akKey, PersistentDataType.BYTE);
+-    }
+-
+-    @EventHandler
+-    public void onInteract(PlayerInteractEvent event) {
+-        Player player = event.getPlayer();
+-        if (!isAK(player.getInventory().getItemInMainHand())) return;
+-
+-        Action action = event.getAction();
+-        if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
+-            event.setCancelled(true);
+-            startFiring(player);
+-        } else if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
+-            stopFiring(player);
+-        }
+-    }
+-
+-    private void startFiring(Player player) {
+-        UUID id = player.getUniqueId();
+-        if (!firing.add(id)) return;
+-
+-        // Folia-совместимый планировщик
+-        player.getScheduler().runAtFixedRate(plugin, task -> {
+-            if (!player.isOnline()
+-                    || !firing.contains(id)
+-                    || !isAK(player.getInventory().getItemInMainHand())) {
+-                firing.remove(id);
+-                task.cancel();
+-                return;
+-            }
+-            shoot(player);
+-        }, null, 1L, FIRE_INTERVAL);
+-    }
+-
+-    private void stopFiring(Player player) {
+-        firing.remove(player.getUniqueId());
+-    }
+-
+-    @EventHandler
+-    public void onQuit(PlayerQuitEvent event) {
+-        firing.remove(event.getPlayer().getUniqueId());
+-    }
+-
+-    private void shoot(Player player) {
+-        Location eye = player.getEyeLocation();
+-        Vector dir = eye.getDirection().normalize();
+-
+-        dir.add(new Vector(
+-                (Math.random() - 0.5) * SPREAD,
+-                (Math.random() - 0.5) * SPREAD,
+-                (Math.random() - 0.5) * SPREAD
+-        )).normalize();
+-
+-        Location spawn = eye.clone().add(dir.clone().multiply(1.2));
+-
+-        Arrow bullet = player.getWorld().spawnArrow(spawn, dir, (float) BULLET_SPEED, 0f);
+-        bullet.setGravity(false);
+-        bullet.setShooter(player);
+-        bullet.setDamage(DAMAGE);
+-        bullet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
+-        bullet.getPersistentDataContainer().set(akKey, PersistentDataType.BYTE, (byte) 1);
+-
+-        player.getWorld().playSound(
+-                player.getLocation(),
+-                org.bukkit.Sound.ENTITY_FIREWORK_ROCKET_BLAST,
+-                0.6f, 1.6f
+-        );
+-    }
+-
+-    @EventHandler
+-    public void onShootBow(EntityShootBowEvent event) {
+-        if (event.getBow() != null && isAK(event.getBow())) {
+-            event.setCancelled(true);
+-        }
+-    }
+-
+-    @EventHandler
+-    public void onDamage(EntityDamageByEntityEvent event) {
+-        if (!(event.getDamager() instanceof Arrow arrow)) return;
+-        if (!arrow.getPersistentDataContainer().has(akKey, PersistentDataType.BYTE)) return;
+-        event.setDamage(DAMAGE);
+-        arrow.remove();
+-    }
+-}
+\ No newline at end of file
++package ru.millitarytheme.guns;
++
++import org.bukkit.Location;
++import org.bukkit.Material;
++import org.bukkit.NamespacedKey;
++import org.bukkit.Sound;
++import org.bukkit.entity.Arrow;
++import org.bukkit.entity.Player;
++import org.bukkit.event.EventHandler;
++import org.bukkit.event.Listener;
++import org.bukkit.event.block.Action;
++import org.bukkit.event.entity.EntityDamageByEntityEvent;
++import org.bukkit.event.entity.EntityShootBowEvent;
++import org.bukkit.event.player.PlayerInteractEvent;
++import org.bukkit.event.player.PlayerQuitEvent;
++import org.bukkit.inventory.ItemStack;
++import org.bukkit.inventory.meta.ItemMeta;
++import org.bukkit.persistence.PersistentDataType;
++import org.bukkit.plugin.java.JavaPlugin;
++import org.bukkit.util.Vector;
++
++import java.util.Map;
++import java.util.Set;
++import java.util.UUID;
++import java.util.concurrent.ConcurrentHashMap;
++
++public class AK implements Listener {
++
++    private static final double BULLET_SPEED = 4.5;
++    private static final double DAMAGE = 4.0;
++    private static final long FIRE_INTERVAL = 4L;
++    private static final long MIN_SHOT_MS = FIRE_INTERVAL * 50L - 10L;
++    private static final double SPREAD = 0.02;
++
++    private final NamespacedKey akKey;
++    private final NamespacedKey modelKey;
++    private final JavaPlugin plugin;
++    private final Set<UUID> firing = ConcurrentHashMap.newKeySet();
++    private final Map<UUID, Long> lastShotMs = new ConcurrentHashMap<>();
++
++    public AK(JavaPlugin plugin) {
++        this.plugin = plugin;
++        this.akKey = new NamespacedKey(plugin, "ak_weapon");
++        this.modelKey = new NamespacedKey("militarytheme", "ak_model");
++    }
++
++    public void giveAK(Player player) {
++        ItemStack bow = new ItemStack(Material.BOW);
++        ItemMeta meta = bow.getItemMeta();
++        if (meta != null) {
++            meta.setDisplayName("§6АК");
++            meta.setItemModel(modelKey);
++            meta.getPersistentDataContainer().set(akKey, PersistentDataType.BYTE, (byte) 1);
++            bow.setItemMeta(meta);
++        }
++        player.getInventory().addItem(bow);
++    }
++
++    private boolean isAK(ItemStack item) {
++        if (item == null || item.getType() != Material.BOW) return false;
++        ItemMeta meta = item.getItemMeta();
++        return meta != null && meta.getPersistentDataContainer().has(akKey, PersistentDataType.BYTE);
++    }
++
++    @EventHandler
++    public void onInteract(PlayerInteractEvent event) {
++        Player player = event.getPlayer();
++        if (!isAK(player.getInventory().getItemInMainHand())) return;
++
++        Action action = event.getAction();
++        if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
++            event.setCancelled(true);
++            startFiring(player);
++        } else if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
++            stopFiring(player);
++        }
++    }
++
++    private void startFiring(Player player) {
++        UUID id = player.getUniqueId();
++        if (!firing.add(id)) return;
++
++        player.getScheduler().runAtFixedRate(plugin, task -> {
++            if (!player.isOnline()
++                    || !firing.contains(id)
++                    || !isAK(player.getInventory().getItemInMainHand())) {
++                firing.remove(id);
++                task.cancel();
++                return;
++            }
++            long now = System.currentTimeMillis();
++            Long prev = lastShotMs.get(id);
++            if (prev != null && (now - prev) < MIN_SHOT_MS) {
++                return;
++            }
++            lastShotMs.put(id, now);
++            shoot(player);
++        }, () -> firing.remove(id), 1L, FIRE_INTERVAL);
++    }
++
++    private void stopFiring(Player player) {
++        firing.remove(player.getUniqueId());
++    }
++
++    @EventHandler
++    public void onQuit(PlayerQuitEvent event) {
++        UUID id = event.getPlayer().getUniqueId();
++        firing.remove(id);
++        lastShotMs.remove(id);
++    }
++
++    private void shoot(Player player) {
++        Location eye = player.getEyeLocation();
++        Vector dir = eye.getDirection().normalize();
++
++        dir.add(new Vector(
++                (Math.random() - 0.5) * SPREAD,
++                (Math.random() - 0.5) * SPREAD,
++                (Math.random() - 0.5) * SPREAD
++        )).normalize();
++
++        Location spawn = GunUtil.safeBulletSpawn(eye, dir, 1.2);
++        if (spawn == null) return;
++
++        Arrow bullet = player.getWorld().spawnArrow(spawn, dir, (float) BULLET_SPEED, 0f);
++        bullet.setGravity(false);
++        bullet.setShooter(player);
++        bullet.setDamage(DAMAGE);
++        bullet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
++        bullet.getPersistentDataContainer().set(akKey, PersistentDataType.BYTE, (byte) 1);
++        GunUtil.scheduleBulletCleanup(plugin, bullet, 60L);
++
++        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_BLAST, 0.6f, 1.6f);
++    }
++
++    @EventHandler
++    public void onShootBow(EntityShootBowEvent event) {
++        if (event.getBow() != null && isAK(event.getBow())) {
++            event.setCancelled(true);
++        }
++    }
++
++    @EventHandler
++    public void onDamage(EntityDamageByEntityEvent event) {
++        if (!(event.getDamager() instanceof Arrow arrow)) return;
++        if (!arrow.getPersistentDataContainer().has(akKey, PersistentDataType.BYTE)) return;
++        event.setDamage(DAMAGE);
++        arrow.remove();
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From c93bd1e89c91e9da19a5ea97239f6731de4270f2 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:43:25 +0300
+Subject: [PATCH 18/30] fix pistol wall shoot and bullet cleanup
+
+---
+ .../java/ru/millitarytheme/guns/Pistol.java   | 165 +++++++++---------
+ 1 file changed, 80 insertions(+), 85 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/guns/Pistol.java b/src/main/java/ru/millitarytheme/guns/Pistol.java
+index b0095d2..67b0dd6 100644
+--- a/src/main/java/ru/millitarytheme/guns/Pistol.java
++++ b/src/main/java/ru/millitarytheme/guns/Pistol.java
+@@ -1,85 +1,80 @@
+-package ru.millitarytheme.guns;
+-
+-import org.bukkit.Location;
+-import org.bukkit.Material;
+-import org.bukkit.NamespacedKey;
+-import org.bukkit.entity.Arrow;
+-import org.bukkit.entity.Entity;
+-import org.bukkit.entity.Player;
+-import org.bukkit.event.EventHandler;
+-import org.bukkit.event.Listener;
+-import org.bukkit.event.entity.EntityDamageByEntityEvent;
+-import org.bukkit.event.entity.EntityShootBowEvent;
+-import org.bukkit.inventory.ItemStack;
+-import org.bukkit.inventory.meta.ItemMeta;
+-import org.bukkit.persistence.PersistentDataType;
+-import org.bukkit.plugin.java.JavaPlugin;
+-import org.bukkit.util.Vector;
+-
+-public class Pistol implements Listener {
+-
+-    private static final double BULLET_SPEED = 3.5;
+-    private static final double DAMAGE = 6.0;
+-
+-    private final NamespacedKey pistolKey;
+-    private final NamespacedKey modelKey;
+-    private final JavaPlugin plugin;
+-
+-    public Pistol(JavaPlugin plugin) {
+-        this.plugin = plugin;
+-        this.pistolKey = new NamespacedKey(plugin, "pistol_weapon");
+-        this.modelKey = new NamespacedKey("militarytheme", "pistol_model");
+-    }
+-
+-    public void givePistol(Player player) {
+-        ItemStack bow = new ItemStack(Material.BOW);
+-        ItemMeta meta = bow.getItemMeta();
+-        if (meta != null) {
+-            meta.setDisplayName("§eПистолет");
+-            meta.setItemModel(modelKey); // ← кастомная модель
+-            meta.getPersistentDataContainer().set(pistolKey, PersistentDataType.BYTE, (byte) 1);
+-            bow.setItemMeta(meta);
+-        }
+-        player.getInventory().addItem(bow);
+-    }
+-
+-    @EventHandler
+-    public void onShoot(EntityShootBowEvent event) {
+-        if (!(event.getEntity() instanceof Player player)) return;
+-        ItemStack bow = event.getBow();
+-        if (bow == null) return;
+-        ItemMeta meta = bow.getItemMeta();
+-        if (meta == null) return;
+-        if (!meta.getPersistentDataContainer().has(pistolKey, PersistentDataType.BYTE)) return;
+-
+-        event.setCancelled(true);
+-
+-        Location eye = player.getEyeLocation();
+-        Vector dir = eye.getDirection().normalize();
+-        Location spawn = eye.clone().add(dir.clone().multiply(1.0));
+-
+-        Arrow bullet = player.getWorld().spawnArrow(
+-                spawn,
+-                dir,
+-                (float) BULLET_SPEED,
+-                0f
+-        );
+-        bullet.setGravity(false);
+-        bullet.setShooter(player);
+-        bullet.setDamage(DAMAGE);
+-        bullet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
+-
+-        bullet.getPersistentDataContainer()
+-                .set(pistolKey, PersistentDataType.BYTE, (byte) 1);
+-    }
+-
+-    @EventHandler
+-    public void onDamage(EntityDamageByEntityEvent event) {
+-        Entity damager = event.getDamager();
+-        if (!(damager instanceof Arrow arrow)) return;
+-        if (!arrow.getPersistentDataContainer().has(pistolKey, PersistentDataType.BYTE)) return;
+-
+-        event.setDamage(DAMAGE);
+-        arrow.remove();
+-    }
+-}
+\ No newline at end of file
++package ru.millitarytheme.guns;
++
++import org.bukkit.Location;
++import org.bukkit.Material;
++import org.bukkit.NamespacedKey;
++import org.bukkit.entity.Arrow;
++import org.bukkit.entity.Entity;
++import org.bukkit.entity.Player;
++import org.bukkit.event.EventHandler;
++import org.bukkit.event.Listener;
++import org.bukkit.event.entity.EntityDamageByEntityEvent;
++import org.bukkit.event.entity.EntityShootBowEvent;
++import org.bukkit.inventory.ItemStack;
++import org.bukkit.inventory.meta.ItemMeta;
++import org.bukkit.persistence.PersistentDataType;
++import org.bukkit.plugin.java.JavaPlugin;
++import org.bukkit.util.Vector;
++
++public class Pistol implements Listener {
++
++    private static final double BULLET_SPEED = 3.5;
++    private static final double DAMAGE = 6.0;
++
++    private final NamespacedKey pistolKey;
++    private final NamespacedKey modelKey;
++    private final JavaPlugin plugin;
++
++    public Pistol(JavaPlugin plugin) {
++        this.plugin = plugin;
++        this.pistolKey = new NamespacedKey(plugin, "pistol_weapon");
++        this.modelKey = new NamespacedKey("militarytheme", "pistol_model");
++    }
++
++    public void givePistol(Player player) {
++        ItemStack bow = new ItemStack(Material.BOW);
++        ItemMeta meta = bow.getItemMeta();
++        if (meta != null) {
++            meta.setDisplayName("§eПистолет");
++            meta.setItemModel(modelKey);
++            meta.getPersistentDataContainer().set(pistolKey, PersistentDataType.BYTE, (byte) 1);
++            bow.setItemMeta(meta);
++        }
++        player.getInventory().addItem(bow);
++    }
++
++    @EventHandler
++    public void onShoot(EntityShootBowEvent event) {
++        if (!(event.getEntity() instanceof Player player)) return;
++        ItemStack bow = event.getBow();
++        if (bow == null) return;
++        ItemMeta meta = bow.getItemMeta();
++        if (meta == null) return;
++        if (!meta.getPersistentDataContainer().has(pistolKey, PersistentDataType.BYTE)) return;
++
++        event.setCancelled(true);
++
++        Location eye = player.getEyeLocation();
++        Vector dir = eye.getDirection().normalize();
++        Location spawn = GunUtil.safeBulletSpawn(eye, dir, 1.0);
++        if (spawn == null) return;
++
++        Arrow bullet = player.getWorld().spawnArrow(spawn, dir, (float) BULLET_SPEED, 0f);
++        bullet.setGravity(false);
++        bullet.setShooter(player);
++        bullet.setDamage(DAMAGE);
++        bullet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
++        bullet.getPersistentDataContainer().set(pistolKey, PersistentDataType.BYTE, (byte) 1);
++        GunUtil.scheduleBulletCleanup(plugin, bullet, 60L);
++    }
++
++    @EventHandler
++    public void onDamage(EntityDamageByEntityEvent event) {
++        Entity damager = event.getDamager();
++        if (!(damager instanceof Arrow arrow)) return;
++        if (!arrow.getPersistentDataContainer().has(pistolKey, PersistentDataType.BYTE)) return;
++
++        event.setDamage(DAMAGE);
++        arrow.remove();
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From 0639f357e5d5767419b9d242b674bfb79a0f13bf Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:43:25 +0300
+Subject: [PATCH 19/30] fix shotgun wall shoot and bullet cleanup
+
+---
+ .../java/ru/millitarytheme/guns/Shotgun.java  | 231 +++++++++---------
+ 1 file changed, 114 insertions(+), 117 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/guns/Shotgun.java b/src/main/java/ru/millitarytheme/guns/Shotgun.java
+index 434d9e0..74dce5c 100644
+--- a/src/main/java/ru/millitarytheme/guns/Shotgun.java
++++ b/src/main/java/ru/millitarytheme/guns/Shotgun.java
+@@ -1,117 +1,114 @@
+-package ru.millitarytheme.guns;
+-
+-import org.bukkit.Location;
+-import org.bukkit.Material;
+-import org.bukkit.NamespacedKey;
+-import org.bukkit.entity.Arrow;
+-import org.bukkit.entity.Player;
+-import org.bukkit.event.EventHandler;
+-import org.bukkit.event.Listener;
+-import org.bukkit.event.entity.EntityDamageByEntityEvent;
+-import org.bukkit.event.entity.EntityShootBowEvent;
+-import org.bukkit.event.player.PlayerInteractEvent;
+-import org.bukkit.event.block.Action;
+-import org.bukkit.inventory.ItemStack;
+-import org.bukkit.inventory.meta.ItemMeta;
+-import org.bukkit.persistence.PersistentDataType;
+-import org.bukkit.plugin.java.JavaPlugin;
+-import org.bukkit.util.Vector;
+-
+-public class Shotgun implements Listener {
+-
+-    private static final int PELLETS = 5;
+-    private static final double BULLET_SPEED = 4.0;
+-    private static final double DAMAGE = 2.5;
+-    private static final double SPREAD = 0.15;
+-    private static final int COOLDOWN_TICKS = 30;
+-
+-    private final NamespacedKey shotgunKey;
+-    private final NamespacedKey modelKey;
+-    private final JavaPlugin plugin;
+-
+-    public Shotgun(JavaPlugin plugin) {
+-        this.plugin = plugin;
+-        this.shotgunKey = new NamespacedKey(plugin, "shotgun_weapon");
+-        this.modelKey = new NamespacedKey("militarytheme", "shotgun_model");
+-    }
+-
+-    public void giveShotgun(Player player) {
+-        ItemStack bow = new ItemStack(Material.BOW);
+-        ItemMeta meta = bow.getItemMeta();
+-        if (meta != null) {
+-            meta.setDisplayName("§cДробовик");
+-            meta.setItemModel(modelKey); // ← кастомная модель
+-            meta.getPersistentDataContainer().set(shotgunKey, PersistentDataType.BYTE, (byte) 1);
+-            bow.setItemMeta(meta);
+-        }
+-        player.getInventory().addItem(bow);
+-    }
+-
+-    private boolean isShotgun(ItemStack item) {
+-        if (item == null || item.getType() != Material.BOW) return false;
+-        ItemMeta meta = item.getItemMeta();
+-        return meta != null
+-                && meta.getPersistentDataContainer().has(shotgunKey, PersistentDataType.BYTE);
+-    }
+-
+-    @EventHandler
+-    public void onInteract(PlayerInteractEvent event) {
+-        if (event.getAction() != Action.RIGHT_CLICK_AIR
+-                && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+-
+-        Player player = event.getPlayer();
+-        ItemStack item = player.getInventory().getItemInMainHand();
+-        if (!isShotgun(item)) return;
+-
+-        event.setCancelled(true);
+-
+-        if (player.hasCooldown(item.getType())) return;
+-
+-        shoot(player);
+-        player.setCooldown(item.getType(), COOLDOWN_TICKS);
+-    }
+-
+-    private void shoot(Player player) {
+-        Location eye = player.getEyeLocation();
+-        Vector baseDir = eye.getDirection().normalize();
+-
+-        for (int i = 0; i < PELLETS; i++) {
+-            Vector dir = baseDir.clone().add(new Vector(
+-                    (Math.random() - 0.5) * SPREAD,
+-                    (Math.random() - 0.5) * SPREAD,
+-                    (Math.random() - 0.5) * SPREAD
+-            )).normalize();
+-
+-            Location spawn = eye.clone().add(dir.clone().multiply(1.0));
+-
+-            Arrow pellet = player.getWorld().spawnArrow(
+-                    spawn, dir, (float) BULLET_SPEED, 0f
+-            );
+-            pellet.setGravity(false);
+-            pellet.setShooter(player);
+-            pellet.setDamage(DAMAGE);
+-            pellet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
+-            pellet.getPersistentDataContainer()
+-                    .set(shotgunKey, PersistentDataType.BYTE, (byte) 1);
+-        }
+-
+-        player.getWorld().playSound(
+-                player.getLocation(), org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.4f
+-        );
+-    }
+-
+-    @EventHandler
+-    public void onShootBow(EntityShootBowEvent event) {
+-        if (event.getBow() != null && isShotgun(event.getBow())) {
+-            event.setCancelled(true);
+-        }
+-    }
+-
+-    @EventHandler
+-    public void onDamage(EntityDamageByEntityEvent event) {
+-        if (!(event.getDamager() instanceof Arrow arrow)) return;
+-        if (!arrow.getPersistentDataContainer().has(shotgunKey, PersistentDataType.BYTE)) return;
+-        event.setDamage(DAMAGE);
+-        arrow.remove();
+-    }
+-}
+\ No newline at end of file
++package ru.millitarytheme.guns;
++
++import org.bukkit.Location;
++import org.bukkit.Material;
++import org.bukkit.NamespacedKey;
++import org.bukkit.Sound;
++import org.bukkit.entity.Arrow;
++import org.bukkit.entity.Player;
++import org.bukkit.event.EventHandler;
++import org.bukkit.event.Listener;
++import org.bukkit.event.block.Action;
++import org.bukkit.event.entity.EntityDamageByEntityEvent;
++import org.bukkit.event.entity.EntityShootBowEvent;
++import org.bukkit.event.player.PlayerInteractEvent;
++import org.bukkit.inventory.ItemStack;
++import org.bukkit.inventory.meta.ItemMeta;
++import org.bukkit.persistence.PersistentDataType;
++import org.bukkit.plugin.java.JavaPlugin;
++import org.bukkit.util.Vector;
++
++public class Shotgun implements Listener {
++
++    private static final int PELLETS = 5;
++    private static final double BULLET_SPEED = 4.0;
++    private static final double DAMAGE = 2.5;
++    private static final double SPREAD = 0.15;
++    private static final int COOLDOWN_TICKS = 30;
++
++    private final NamespacedKey shotgunKey;
++    private final NamespacedKey modelKey;
++    private final JavaPlugin plugin;
++
++    public Shotgun(JavaPlugin plugin) {
++        this.plugin = plugin;
++        this.shotgunKey = new NamespacedKey(plugin, "shotgun_weapon");
++        this.modelKey = new NamespacedKey("militarytheme", "shotgun_model");
++    }
++
++    public void giveShotgun(Player player) {
++        ItemStack bow = new ItemStack(Material.BOW);
++        ItemMeta meta = bow.getItemMeta();
++        if (meta != null) {
++            meta.setDisplayName("§cДробовик");
++            meta.setItemModel(modelKey);
++            meta.getPersistentDataContainer().set(shotgunKey, PersistentDataType.BYTE, (byte) 1);
++            bow.setItemMeta(meta);
++        }
++        player.getInventory().addItem(bow);
++    }
++
++    private boolean isShotgun(ItemStack item) {
++        if (item == null || item.getType() != Material.BOW) return false;
++        ItemMeta meta = item.getItemMeta();
++        return meta != null
++                && meta.getPersistentDataContainer().has(shotgunKey, PersistentDataType.BYTE);
++    }
++
++    @EventHandler
++    public void onInteract(PlayerInteractEvent event) {
++        if (event.getAction() != Action.RIGHT_CLICK_AIR
++                && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
++
++        Player player = event.getPlayer();
++        ItemStack item = player.getInventory().getItemInMainHand();
++        if (!isShotgun(item)) return;
++
++        event.setCancelled(true);
++        if (player.hasCooldown(item.getType())) return;
++
++        shoot(player);
++        player.setCooldown(item.getType(), COOLDOWN_TICKS);
++    }
++
++    private void shoot(Player player) {
++        Location eye = player.getEyeLocation();
++        Vector baseDir = eye.getDirection().normalize();
++
++        for (int i = 0; i < PELLETS; i++) {
++            Vector dir = baseDir.clone().add(new Vector(
++                    (Math.random() - 0.5) * SPREAD,
++                    (Math.random() - 0.5) * SPREAD,
++                    (Math.random() - 0.5) * SPREAD
++            )).normalize();
++
++            Location spawn = GunUtil.safeBulletSpawn(eye, dir, 1.0);
++            if (spawn == null) continue;
++
++            Arrow pellet = player.getWorld().spawnArrow(spawn, dir, (float) BULLET_SPEED, 0f);
++            pellet.setGravity(false);
++            pellet.setShooter(player);
++            pellet.setDamage(DAMAGE);
++            pellet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
++            pellet.getPersistentDataContainer().set(shotgunKey, PersistentDataType.BYTE, (byte) 1);
++            GunUtil.scheduleBulletCleanup(plugin, pellet, 40L);
++        }
++
++        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.4f);
++    }
++
++    @EventHandler
++    public void onShootBow(EntityShootBowEvent event) {
++        if (event.getBow() != null && isShotgun(event.getBow())) {
++            event.setCancelled(true);
++        }
++    }
++
++    @EventHandler
++    public void onDamage(EntityDamageByEntityEvent event) {
++        if (!(event.getDamager() instanceof Arrow arrow)) return;
++        if (!arrow.getPersistentDataContainer().has(shotgunKey, PersistentDataType.BYTE)) return;
++        event.setDamage(DAMAGE);
++        arrow.remove();
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From cc87c936f42fe5da6478e595ac2fbcf9d6dbabb3 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:43:25 +0300
+Subject: [PATCH 20/30] fix sniper wall shoot and bullet cleanup
+
+---
+ .../java/ru/millitarytheme/guns/Sniper.java   | 180 +++++++++---------
+ 1 file changed, 88 insertions(+), 92 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/guns/Sniper.java b/src/main/java/ru/millitarytheme/guns/Sniper.java
+index 63270f7..ee5ab65 100644
+--- a/src/main/java/ru/millitarytheme/guns/Sniper.java
++++ b/src/main/java/ru/millitarytheme/guns/Sniper.java
+@@ -1,92 +1,88 @@
+-package ru.millitarytheme.guns;
+-
+-import org.bukkit.Location;
+-import org.bukkit.Material;
+-import org.bukkit.NamespacedKey;
+-import org.bukkit.entity.Arrow;
+-import org.bukkit.entity.Player;
+-import org.bukkit.event.EventHandler;
+-import org.bukkit.event.Listener;
+-import org.bukkit.event.entity.EntityDamageByEntityEvent;
+-import org.bukkit.event.entity.EntityShootBowEvent;
+-import org.bukkit.inventory.ItemStack;
+-import org.bukkit.inventory.meta.ItemMeta;
+-import org.bukkit.persistence.PersistentDataType;
+-import org.bukkit.plugin.java.JavaPlugin;
+-import org.bukkit.util.Vector;
+-
+-public class Sniper implements Listener {
+-
+-    private static final double BULLET_SPEED = 10.0;
+-    private static final double DAMAGE = 9.0;
+-    private static final int COOLDOWN_TICKS = 45; // ~2.25 сек
+-
+-    private final NamespacedKey sniperKey;
+-    private final NamespacedKey modelKey;
+-    private final JavaPlugin plugin;
+-
+-    public Sniper(JavaPlugin plugin) {
+-        this.plugin = plugin;
+-        this.sniperKey = new NamespacedKey(plugin, "sniper_weapon");
+-        this.modelKey = new NamespacedKey("militarytheme", "sniper_model");
+-    }
+-
+-    public void giveSniper(Player player) {
+-        ItemStack bow = new ItemStack(Material.BOW);
+-        ItemMeta meta = bow.getItemMeta();
+-        if (meta != null) {
+-            meta.setDisplayName("§bСнайперка");
+-            meta.setItemModel(modelKey);
+-            meta.getPersistentDataContainer().set(sniperKey, PersistentDataType.BYTE, (byte) 1);
+-            bow.setItemMeta(meta);
+-        }
+-        player.getInventory().addItem(bow);
+-    }
+-
+-    private boolean isSniper(ItemStack item) {
+-        if (item == null || item.getType() != Material.BOW) return false;
+-        ItemMeta meta = item.getItemMeta();
+-        return meta != null && meta.getPersistentDataContainer().has(sniperKey, PersistentDataType.BYTE);
+-    }
+-
+-    // Теперь можно нормально целиться — стреляем только при отпускании тетивы
+-    @EventHandler
+-    public void onShootBow(EntityShootBowEvent event) {
+-        if (!(event.getEntity() instanceof Player player)) return;
+-        ItemStack bow = event.getBow();
+-        if (bow == null || !isSniper(bow)) return;
+-
+-        // Отменяем ванильную стрелу
+-        event.setCancelled(true);
+-
+-        // Кулдаун
+-        if (player.hasCooldown(Material.BOW)) return;
+-        player.setCooldown(Material.BOW, COOLDOWN_TICKS);
+-
+-        // Своя быстрая пуля
+-        Location eye = player.getEyeLocation();
+-        Vector dir = eye.getDirection().normalize();
+-        Location spawn = eye.clone().add(dir.clone().multiply(1.4));
+-
+-        Arrow bullet = player.getWorld().spawnArrow(spawn, dir, (float) BULLET_SPEED, 0f);
+-        bullet.setGravity(false);
+-        bullet.setShooter(player);
+-        bullet.setDamage(DAMAGE);
+-        bullet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
+-        bullet.getPersistentDataContainer().set(sniperKey, PersistentDataType.BYTE, (byte) 1);
+-
+-        player.getWorld().playSound(
+-                player.getLocation(),
+-                org.bukkit.Sound.ENTITY_LIGHTNING_BOLT_THUNDER,
+-                0.55f, 1.85f
+-        );
+-    }
+-
+-    @EventHandler
+-    public void onDamage(EntityDamageByEntityEvent event) {
+-        if (!(event.getDamager() instanceof Arrow arrow)) return;
+-        if (!arrow.getPersistentDataContainer().has(sniperKey, PersistentDataType.BYTE)) return;
+-        event.setDamage(DAMAGE);
+-        arrow.remove();
+-    }
+-}
+\ No newline at end of file
++package ru.millitarytheme.guns;
++
++import org.bukkit.Location;
++import org.bukkit.Material;
++import org.bukkit.NamespacedKey;
++import org.bukkit.Sound;
++import org.bukkit.entity.Arrow;
++import org.bukkit.entity.Player;
++import org.bukkit.event.EventHandler;
++import org.bukkit.event.Listener;
++import org.bukkit.event.entity.EntityDamageByEntityEvent;
++import org.bukkit.event.entity.EntityShootBowEvent;
++import org.bukkit.inventory.ItemStack;
++import org.bukkit.inventory.meta.ItemMeta;
++import org.bukkit.persistence.PersistentDataType;
++import org.bukkit.plugin.java.JavaPlugin;
++import org.bukkit.util.Vector;
++
++public class Sniper implements Listener {
++
++    private static final double BULLET_SPEED = 10.0;
++    private static final double DAMAGE = 9.0;
++    private static final int COOLDOWN_TICKS = 45;
++
++    private final NamespacedKey sniperKey;
++    private final NamespacedKey modelKey;
++    private final JavaPlugin plugin;
++
++    public Sniper(JavaPlugin plugin) {
++        this.plugin = plugin;
++        this.sniperKey = new NamespacedKey(plugin, "sniper_weapon");
++        this.modelKey = new NamespacedKey("militarytheme", "sniper_model");
++    }
++
++    public void giveSniper(Player player) {
++        ItemStack bow = new ItemStack(Material.BOW);
++        ItemMeta meta = bow.getItemMeta();
++        if (meta != null) {
++            meta.setDisplayName("§bСнайперка");
++            meta.setItemModel(modelKey);
++            meta.getPersistentDataContainer().set(sniperKey, PersistentDataType.BYTE, (byte) 1);
++            bow.setItemMeta(meta);
++        }
++        player.getInventory().addItem(bow);
++    }
++
++    private boolean isSniper(ItemStack item) {
++        if (item == null || item.getType() != Material.BOW) return false;
++        ItemMeta meta = item.getItemMeta();
++        return meta != null && meta.getPersistentDataContainer().has(sniperKey, PersistentDataType.BYTE);
++    }
++
++    @EventHandler
++    public void onShootBow(EntityShootBowEvent event) {
++        if (!(event.getEntity() instanceof Player player)) return;
++        ItemStack bow = event.getBow();
++        if (bow == null || !isSniper(bow)) return;
++
++        event.setCancelled(true);
++
++        if (player.hasCooldown(Material.BOW)) return;
++
++        Location eye = player.getEyeLocation();
++        Vector dir = eye.getDirection().normalize();
++        Location spawn = GunUtil.safeBulletSpawn(eye, dir, 1.4);
++        if (spawn == null) return;
++
++        player.setCooldown(Material.BOW, COOLDOWN_TICKS);
++
++        Arrow bullet = player.getWorld().spawnArrow(spawn, dir, (float) BULLET_SPEED, 0f);
++        bullet.setGravity(false);
++        bullet.setShooter(player);
++        bullet.setDamage(DAMAGE);
++        bullet.setPickupStatus(Arrow.PickupStatus.DISALLOWED);
++        bullet.getPersistentDataContainer().set(sniperKey, PersistentDataType.BYTE, (byte) 1);
++        GunUtil.scheduleBulletCleanup(plugin, bullet, 80L);
++
++        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.55f, 1.85f);
++    }
++
++    @EventHandler
++    public void onDamage(EntityDamageByEntityEvent event) {
++        if (!(event.getDamager() instanceof Arrow arrow)) return;
++        if (!arrow.getPersistentDataContainer().has(sniperKey, PersistentDataType.BYTE)) return;
++        event.setDamage(DAMAGE);
++        arrow.remove();
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From eb9c1654c7fc17436ad7dea15461e1db23177fd0 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:44:04 +0300
+Subject: [PATCH 21/30] block rpg multishot and enforce claim protection
+
+---
+ src/main/java/ru/millitarytheme/guns/RPG.java | 179 ++++++++++--------
+ 1 file changed, 103 insertions(+), 76 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/guns/RPG.java b/src/main/java/ru/millitarytheme/guns/RPG.java
+index c6870c0..ca5111c 100644
+--- a/src/main/java/ru/millitarytheme/guns/RPG.java
++++ b/src/main/java/ru/millitarytheme/guns/RPG.java
+@@ -1,76 +1,103 @@
+-package ru.millitarytheme.guns;
+-
+-import org.bukkit.Location;
+-import org.bukkit.Material;
+-import org.bukkit.NamespacedKey;
+-import org.bukkit.entity.Entity;
+-import org.bukkit.entity.Player;
+-import org.bukkit.entity.Projectile;
+-import org.bukkit.event.EventHandler;
+-import org.bukkit.event.Listener;
+-import org.bukkit.event.entity.EntityShootBowEvent;
+-import org.bukkit.event.entity.ProjectileHitEvent;
+-import org.bukkit.inventory.ItemStack;
+-import org.bukkit.inventory.meta.ItemMeta;
+-import org.bukkit.persistence.PersistentDataType;
+-import ru.millitarytheme.ExplosionUtil;
+-import ru.millitarytheme.MillitaryTheme;
+-
+-public class RPG implements Listener {
+-
+-    private static final int RADIUS = 10;
+-    private static final String RPG_TAG = "#RPG";
+-
+-    private final NamespacedKey rpgKey;
+-    private final NamespacedKey modelKey;
+-    private final MillitaryTheme plugin;
+-
+-    public RPG(MillitaryTheme plugin) {
+-        this.plugin = plugin;
+-        this.rpgKey = new NamespacedKey(plugin, "rpg_weapon");
+-        this.modelKey = new NamespacedKey("militarytheme", "rpg_model");
+-    }
+-
+-    public void giveRPG(Player player) {
+-        ItemStack crossbow = new ItemStack(Material.CROSSBOW);
+-        ItemMeta meta = crossbow.getItemMeta();
+-        if (meta != null) {
+-            meta.setDisplayName("§cRPG");
+-            meta.setItemModel(modelKey); // ← кастомная модель
+-            meta.getPersistentDataContainer().set(rpgKey, PersistentDataType.BYTE, (byte) 1);
+-            crossbow.setItemMeta(meta);
+-        }
+-        player.getInventory().addItem(crossbow);
+-    }
+-
+-    @EventHandler
+-    public void onShoot(EntityShootBowEvent event) {
+-        if (!(event.getEntity() instanceof Player)) return;
+-        ItemStack bow = event.getBow();
+-        if (bow == null || bow.getType() != Material.CROSSBOW) return;
+-        ItemMeta meta = bow.getItemMeta();
+-        if (meta == null) return;
+-        if (!meta.getPersistentDataContainer().has(rpgKey, PersistentDataType.BYTE)) return;
+-
+-        Entity projectile = event.getProjectile();
+-        if (projectile != null) {
+-            projectile.getPersistentDataContainer()
+-                    .set(rpgKey, PersistentDataType.BYTE, (byte) 1);
+-        }
+-    }
+-
+-    @EventHandler
+-    public void onHit(ProjectileHitEvent event) {
+-        Projectile projectile = event.getEntity();
+-        if (!projectile.getPersistentDataContainer().has(rpgKey, PersistentDataType.BYTE)) return;
+-
+-        Location hitLoc = projectile.getLocation();
+-        if (hitLoc.getWorld() == null) return;
+-
+-        hitLoc.getWorld().createExplosion(hitLoc, 4.0f, false, false);
+-
+-        ExplosionUtil.makeCrater(plugin, hitLoc, RADIUS, 0, RPG_TAG);
+-
+-        projectile.remove();
+-    }
+-}
+\ No newline at end of file
++package ru.millitarytheme.guns;
++
++import org.bukkit.Location;
++import org.bukkit.Material;
++import org.bukkit.NamespacedKey;
++import org.bukkit.enchantments.Enchantment;
++import org.bukkit.entity.Entity;
++import org.bukkit.entity.Player;
++import org.bukkit.entity.Projectile;
++import org.bukkit.event.EventHandler;
++import org.bukkit.event.Listener;
++import org.bukkit.event.entity.EntityShootBowEvent;
++import org.bukkit.event.entity.ProjectileHitEvent;
++import org.bukkit.inventory.ItemStack;
++import org.bukkit.inventory.meta.ItemMeta;
++import org.bukkit.persistence.PersistentDataType;
++import ru.millitarytheme.ExplosionUtil;
++import ru.millitarytheme.MillitaryTheme;
++import ru.millitarytheme.ProtectHook;
++
++import java.util.Map;
++import java.util.UUID;
++import java.util.concurrent.ConcurrentHashMap;
++
++public class RPG implements Listener {
++
++    private static final int RADIUS = 10;
++    private static final long SHOT_COOLDOWN_MS = 250L;
++    private static final String RPG_TAG = "#RPG";
++
++    private final NamespacedKey rpgKey;
++    private final NamespacedKey modelKey;
++    private final MillitaryTheme plugin;
++    private final Map<UUID, Long> lastShotMs = new ConcurrentHashMap<>();
++
++    public RPG(MillitaryTheme plugin) {
++        this.plugin = plugin;
++        this.rpgKey = new NamespacedKey(plugin, "rpg_weapon");
++        this.modelKey = new NamespacedKey("militarytheme", "rpg_model");
++    }
++
++    public void giveRPG(Player player) {
++        ItemStack crossbow = new ItemStack(Material.CROSSBOW);
++        ItemMeta meta = crossbow.getItemMeta();
++        if (meta != null) {
++            meta.setDisplayName("§cRPG");
++            meta.setItemModel(modelKey);
++            meta.getPersistentDataContainer().set(rpgKey, PersistentDataType.BYTE, (byte) 1);
++            crossbow.setItemMeta(meta);
++        }
++        player.getInventory().addItem(crossbow);
++    }
++
++    @EventHandler
++    public void onShoot(EntityShootBowEvent event) {
++        if (!(event.getEntity() instanceof Player player)) return;
++        ItemStack bow = event.getBow();
++        if (bow == null || bow.getType() != Material.CROSSBOW) return;
++        ItemMeta meta = bow.getItemMeta();
++        if (meta == null) return;
++        if (!meta.getPersistentDataContainer().has(rpgKey, PersistentDataType.BYTE)) return;
++
++        if (bow.containsEnchantment(Enchantment.MULTISHOT) || !bow.getEnchantments().isEmpty()) {
++            for (Enchantment ench : bow.getEnchantments().keySet()) {
++                bow.removeEnchantment(ench);
++            }
++            event.setCancelled(true);
++            player.sendMessage("§cЗачарования на RPG запрещены.");
++            return;
++        }
++
++        long now = System.currentTimeMillis();
++        Long prev = lastShotMs.get(player.getUniqueId());
++        if (prev != null && (now - prev) < SHOT_COOLDOWN_MS) {
++            event.setCancelled(true);
++            return;
++        }
++        lastShotMs.put(player.getUniqueId(), now);
++
++        Entity projectile = event.getProjectile();
++        if (projectile instanceof Projectile proj) {
++            proj.getPersistentDataContainer().set(rpgKey, PersistentDataType.BYTE, (byte) 1);
++            GunUtil.scheduleBulletCleanup(plugin, proj, 100L);
++        }
++    }
++
++    @EventHandler
++    public void onHit(ProjectileHitEvent event) {
++        Projectile projectile = event.getEntity();
++        if (!projectile.getPersistentDataContainer().has(rpgKey, PersistentDataType.BYTE)) return;
++
++        Location hitLoc = projectile.getLocation();
++        if (hitLoc.getWorld() == null) return;
++
++        Player shooter = (projectile.getShooter() instanceof Player p) ? p : null;
++        if (ProtectHook.canExplode(hitLoc, shooter)) {
++            hitLoc.getWorld().createExplosion(hitLoc, 4.0f, false, false, shooter);
++        }
++        ExplosionUtil.makeCrater(plugin, hitLoc, RADIUS, 0, RPG_TAG, shooter, projectile);
++
++        projectile.remove();
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From 094ac9a07f2f2ff43e100c37fb8eef6195eeda8e Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:44:05 +0300
+Subject: [PATCH 22/30] stop flamethrower on walls and check build claims
+
+---
+ .../ru/millitarytheme/guns/Flamethrower.java  | 342 ++++++++++--------
+ 1 file changed, 185 insertions(+), 157 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/guns/Flamethrower.java b/src/main/java/ru/millitarytheme/guns/Flamethrower.java
+index 86e39b8..da5a409 100644
+--- a/src/main/java/ru/millitarytheme/guns/Flamethrower.java
++++ b/src/main/java/ru/millitarytheme/guns/Flamethrower.java
+@@ -1,157 +1,185 @@
+-package ru.millitarytheme.guns;
+-
+-import org.bukkit.Location;
+-import org.bukkit.Material;
+-import org.bukkit.NamespacedKey;
+-import org.bukkit.Particle;
+-import org.bukkit.World;
+-import org.bukkit.block.Block;
+-import org.bukkit.block.data.BlockData;
+-import org.bukkit.entity.LivingEntity;
+-import org.bukkit.entity.Player;
+-import org.bukkit.event.EventHandler;
+-import org.bukkit.event.Listener;
+-import org.bukkit.event.block.Action;
+-import org.bukkit.event.player.PlayerInteractEvent;
+-import org.bukkit.event.player.PlayerQuitEvent;
+-import org.bukkit.inventory.ItemStack;
+-import org.bukkit.inventory.meta.ItemMeta;
+-import org.bukkit.persistence.PersistentDataType;
+-import org.bukkit.util.Vector;
+-import ru.millitarytheme.MillitaryTheme;
+-
+-import java.util.HashSet;
+-import java.util.Set;
+-import java.util.UUID;
+-
+-public class Flamethrower implements Listener {
+-
+-    private static final double RANGE = 5.0;
+-    private static final double CONE = 0.85;
+-    private static final double DAMAGE = 1.5;
+-    private static final long FIRE_INTERVAL = 2L;
+-    private static final String LOG_TAG = "#Flamethrower";
+-
+-    private final NamespacedKey flameKey;
+-    private final NamespacedKey modelKey;
+-    private final MillitaryTheme plugin;
+-    private final Set<UUID> firing = new HashSet<>();
+-
+-    public Flamethrower(MillitaryTheme plugin) {
+-        this.plugin = plugin;
+-        this.flameKey = new NamespacedKey(plugin, "flamethrower_weapon");
+-        this.modelKey = new NamespacedKey("militarytheme", "flamethrower_model");
+-    }
+-
+-    public void giveFlamethrower(Player player) {
+-        ItemStack bow = new ItemStack(Material.BOW);
+-        ItemMeta meta = bow.getItemMeta();
+-        if (meta != null) {
+-            meta.setDisplayName("§6Огнемёт");
+-            meta.setItemModel(modelKey);
+-            meta.getPersistentDataContainer().set(flameKey, PersistentDataType.BYTE, (byte) 1);
+-            bow.setItemMeta(meta);
+-        }
+-        player.getInventory().addItem(bow);
+-    }
+-
+-    private boolean isFlamethrower(ItemStack item) {
+-        if (item == null || item.getType() != Material.BOW) return false;
+-        ItemMeta meta = item.getItemMeta();
+-        return meta != null && meta.getPersistentDataContainer().has(flameKey, PersistentDataType.BYTE);
+-    }
+-
+-    @EventHandler
+-    public void onInteract(PlayerInteractEvent event) {
+-        Player player = event.getPlayer();
+-        if (!isFlamethrower(player.getInventory().getItemInMainHand())) return;
+-
+-        Action action = event.getAction();
+-        if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
+-            event.setCancelled(true);
+-            startFiring(player);
+-        } else if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
+-            stopFiring(player);
+-        }
+-    }
+-
+-    private void startFiring(Player player) {
+-        UUID id = player.getUniqueId();
+-        if (!firing.add(id)) return;
+-
+-        // Folia
+-        player.getScheduler().runAtFixedRate(plugin, task -> {
+-            if (!player.isOnline()
+-                    || !firing.contains(id)
+-                    || !isFlamethrower(player.getInventory().getItemInMainHand())) {
+-                firing.remove(id);
+-                task.cancel();
+-                return;
+-            }
+-            spitFire(player);
+-        }, null, 1L, FIRE_INTERVAL);
+-    }
+-
+-    private void stopFiring(Player player) {
+-        firing.remove(player.getUniqueId());
+-    }
+-
+-    @EventHandler
+-    public void onQuit(PlayerQuitEvent event) {
+-        firing.remove(event.getPlayer().getUniqueId());
+-    }
+-
+-    private void spitFire(Player player) {
+-        World world = player.getWorld();
+-        Location eye = player.getEyeLocation();
+-        Vector dir = eye.getDirection().normalize();
+-
+-        // Партиклы
+-        for (double d = 0.5; d <= RANGE; d += 0.4) {
+-            Location point = eye.clone().add(dir.clone().multiply(d));
+-            world.spawnParticle(Particle.FLAME, point, 4, 0.12, 0.12, 0.12, 0.01);
+-            world.spawnParticle(Particle.SMOKE, point, 1, 0.08, 0.08, 0.08, 0.01);
+-        }
+-
+-        // Ставим огонь по лучу (только в воздух)
+-        for (double d = 0.8; d <= RANGE; d += 0.6) {
+-            Location point = eye.clone().add(dir.clone().multiply(d));
+-            Block block = point.getBlock();
+-
+-            if (!block.getType().isAir() && block.getType() != Material.FIRE) continue;
+-            if (block.getType() == Material.FIRE) continue;
+-
+-            BlockData oldData = block.getBlockData();
+-            block.setType(Material.FIRE);
+-
+-            try {
+-                plugin.getRollback().addLog(
+-                        LOG_TAG,
+-                        world.getName(),
+-                        block.getX(),
+-                        block.getY(),
+-                        block.getZ(),
+-                        oldData.getAsString(),
+-                        "minecraft:fire"
+-                );
+-            } catch (Exception e) {
+-                plugin.getLogger().warning("Rollback log failed: " + e.getMessage());
+-            }
+-        }
+-
+-        // Урон по существам в конусе
+-        for (org.bukkit.entity.Entity entity : world.getNearbyEntities(eye, RANGE, RANGE, RANGE)) {
+-            if (entity.equals(player)) continue;
+-            if (!(entity instanceof LivingEntity living)) continue;
+-
+-            Vector toEntity = entity.getLocation().toVector().subtract(eye.toVector());
+-            double distSq = toEntity.lengthSquared();
+-            if (distSq > RANGE * RANGE || distSq < 0.01) continue;
+-
+-            if (toEntity.normalize().dot(dir) < CONE) continue;
+-
+-            living.damage(DAMAGE, player);
+-            living.setFireTicks(Math.max(living.getFireTicks(), 80));
+-        }
+-    }
+-}
+\ No newline at end of file
++package ru.millitarytheme.guns;
++
++import org.bukkit.FluidCollisionMode;
++import org.bukkit.Location;
++import org.bukkit.Material;
++import org.bukkit.NamespacedKey;
++import org.bukkit.Particle;
++import org.bukkit.World;
++import org.bukkit.block.Block;
++import org.bukkit.block.data.BlockData;
++import org.bukkit.entity.Entity;
++import org.bukkit.entity.LivingEntity;
++import org.bukkit.entity.Player;
++import org.bukkit.event.EventHandler;
++import org.bukkit.event.Listener;
++import org.bukkit.event.block.Action;
++import org.bukkit.event.player.PlayerInteractEvent;
++import org.bukkit.event.player.PlayerQuitEvent;
++import org.bukkit.inventory.ItemStack;
++import org.bukkit.inventory.meta.ItemMeta;
++import org.bukkit.persistence.PersistentDataType;
++import org.bukkit.util.RayTraceResult;
++import org.bukkit.util.Vector;
++import ru.millitarytheme.MillitaryTheme;
++import ru.millitarytheme.ProtectHook;
++
++import java.util.Map;
++import java.util.Set;
++import java.util.UUID;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.logging.Level;
++
++public class Flamethrower implements Listener {
++
++    private static final double RANGE = 5.0;
++    private static final double CONE = 0.85;
++    private static final double DAMAGE = 1.5;
++    private static final long FIRE_INTERVAL = 2L;
++    private static final long MIN_SHOT_MS = FIRE_INTERVAL * 50L - 10L;
++    private static final String LOG_TAG = "#Flamethrower";
++
++    private final NamespacedKey flameKey;
++    private final NamespacedKey modelKey;
++    private final MillitaryTheme plugin;
++    private final Set<UUID> firing = ConcurrentHashMap.newKeySet();
++    private final Map<UUID, Long> lastShotMs = new ConcurrentHashMap<>();
++
++    public Flamethrower(MillitaryTheme plugin) {
++        this.plugin = plugin;
++        this.flameKey = new NamespacedKey(plugin, "flamethrower_weapon");
++        this.modelKey = new NamespacedKey("militarytheme", "flamethrower_model");
++    }
++
++    public void giveFlamethrower(Player player) {
++        ItemStack bow = new ItemStack(Material.BOW);
++        ItemMeta meta = bow.getItemMeta();
++        if (meta != null) {
++            meta.setDisplayName("§6Огнемёт");
++            meta.setItemModel(modelKey);
++            meta.getPersistentDataContainer().set(flameKey, PersistentDataType.BYTE, (byte) 1);
++            bow.setItemMeta(meta);
++        }
++        player.getInventory().addItem(bow);
++    }
++
++    private boolean isFlamethrower(ItemStack item) {
++        if (item == null || item.getType() != Material.BOW) return false;
++        ItemMeta meta = item.getItemMeta();
++        return meta != null && meta.getPersistentDataContainer().has(flameKey, PersistentDataType.BYTE);
++    }
++
++    @EventHandler
++    public void onInteract(PlayerInteractEvent event) {
++        Player player = event.getPlayer();
++        if (!isFlamethrower(player.getInventory().getItemInMainHand())) return;
++
++        Action action = event.getAction();
++        if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
++            event.setCancelled(true);
++            startFiring(player);
++        } else if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
++            stopFiring(player);
++        }
++    }
++
++    private void startFiring(Player player) {
++        UUID id = player.getUniqueId();
++        if (!firing.add(id)) return;
++
++        player.getScheduler().runAtFixedRate(plugin, task -> {
++            if (!player.isOnline()
++                    || !firing.contains(id)
++                    || !isFlamethrower(player.getInventory().getItemInMainHand())) {
++                firing.remove(id);
++                task.cancel();
++                return;
++            }
++            long now = System.currentTimeMillis();
++            Long prev = lastShotMs.get(id);
++            if (prev != null && (now - prev) < MIN_SHOT_MS) {
++                return;
++            }
++            lastShotMs.put(id, now);
++            spitFire(player);
++        }, () -> firing.remove(id), 1L, FIRE_INTERVAL);
++    }
++
++    private void stopFiring(Player player) {
++        firing.remove(player.getUniqueId());
++    }
++
++    @EventHandler
++    public void onQuit(PlayerQuitEvent event) {
++        UUID id = event.getPlayer().getUniqueId();
++        firing.remove(id);
++        lastShotMs.remove(id);
++    }
++
++    private void spitFire(Player player) {
++        World world = player.getWorld();
++        Location eye = player.getEyeLocation();
++        Vector dir = eye.getDirection().normalize();
++
++        RayTraceResult wallHit = world.rayTraceBlocks(eye, dir, RANGE, FluidCollisionMode.NEVER, true);
++        double effectiveRange = (wallHit != null)
++                ? Math.min(RANGE, wallHit.getHitPosition().distance(eye.toVector()))
++                : RANGE;
++
++        for (double d = 0.5; d <= effectiveRange; d += 0.4) {
++            Location point = eye.clone().add(dir.clone().multiply(d));
++            world.spawnParticle(Particle.FLAME, point, 4, 0.12, 0.12, 0.12, 0.01);
++            world.spawnParticle(Particle.SMOKE, point, 1, 0.08, 0.08, 0.08, 0.01);
++        }
++
++        for (double d = 0.8; d <= effectiveRange; d += 0.6) {
++            Location point = eye.clone().add(dir.clone().multiply(d));
++            Block block = point.getBlock();
++            Material type = block.getType();
++
++            if (!type.isAir() && type != Material.FIRE) {
++                break;
++            }
++            if (type == Material.FIRE) continue;
++            if (!ProtectHook.canBuild(block.getLocation(), player)) continue;
++
++            BlockData oldData = block.getBlockData();
++            block.setType(Material.FIRE);
++
++            if (plugin.getRollback() != null) {
++                try {
++                    plugin.getRollback().addLog(
++                            LOG_TAG,
++                            world.getName(),
++                            block.getX(),
++                            block.getY(),
++                            block.getZ(),
++                            oldData.getAsString(),
++                            "minecraft:fire"
++                    );
++                } catch (Exception e) {
++                    plugin.getLogger().log(Level.WARNING, "Не удалось записать огонь в откат", e);
++                }
++            }
++        }
++
++        for (Entity entity : world.getNearbyEntities(eye, effectiveRange, effectiveRange, effectiveRange)) {
++            if (entity.equals(player)) continue;
++            if (!(entity instanceof LivingEntity living)) continue;
++
++            Vector toEntity = living.getEyeLocation().toVector().subtract(eye.toVector());
++            double distSq = toEntity.lengthSquared();
++            if (distSq > effectiveRange * effectiveRange || distSq < 0.01) continue;
++
++            double dist = Math.sqrt(distSq);
++            Vector toDir = toEntity.clone().normalize();
++            if (toDir.dot(dir) < CONE) continue;
++
++            RayTraceResult los = world.rayTraceBlocks(eye, toDir, dist, FluidCollisionMode.NEVER, true);
++            if (los != null) continue;
++
++            living.damage(DAMAGE, player);
++            living.setFireTicks(Math.max(living.getFireTicks(), 80));
++        }
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From 6079a3680456d784de1f39d9f7248ae6c0db7c9f Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:44:05 +0300
+Subject: [PATCH 23/30] check free inventory slot before gun purchase
+
+---
+ .../ru/millitarytheme/command/GunCommand.java | 234 +++++++++---------
+ 1 file changed, 118 insertions(+), 116 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/command/GunCommand.java b/src/main/java/ru/millitarytheme/command/GunCommand.java
+index 5088cb3..dab6b04 100644
+--- a/src/main/java/ru/millitarytheme/command/GunCommand.java
++++ b/src/main/java/ru/millitarytheme/command/GunCommand.java
+@@ -1,116 +1,118 @@
+-package ru.millitarytheme.command;
+-
+-import org.bukkit.command.Command;
+-import org.bukkit.command.CommandExecutor;
+-import org.bukkit.command.CommandSender;
+-import org.bukkit.command.TabCompleter;
+-import org.bukkit.entity.Player;
+-import org.jetbrains.annotations.NotNull;
+-import ru.millitarytheme.EconomyManager;
+-import ru.millitarytheme.MillitaryTheme;
+-import ru.millitarytheme.guns.AK;
+-import ru.millitarytheme.guns.Flamethrower;
+-import ru.millitarytheme.guns.Pistol;
+-import ru.millitarytheme.guns.RPG;
+-import ru.millitarytheme.guns.Shotgun;
+-import ru.millitarytheme.guns.Sniper;
+-
+-import java.util.ArrayList;
+-import java.util.LinkedHashMap;
+-import java.util.List;
+-import java.util.Locale;
+-import java.util.Map;
+-
+-public class GunCommand implements CommandExecutor, TabCompleter {
+-
+-    /** Название (нижний регистр) -> цена. */
+-    private static final Map<String, Double> PRICES = new LinkedHashMap<>();
+-
+-    static {
+-        PRICES.put("pistol", 1500.0);
+-        PRICES.put("shotgun", 4000.0);
+-        PRICES.put("ak", 7000.0);
+-        PRICES.put("sniper", 9000.0);
+-        PRICES.put("rpg", 12000.0);
+-        PRICES.put("flamethrower", 15000.0);
+-    }
+-
+-    private final MillitaryTheme plugin;
+-
+-    public GunCommand(MillitaryTheme plugin) {
+-        this.plugin = plugin;
+-    }
+-
+-    @Override
+-    public boolean onCommand(@NotNull CommandSender sender,
+-                             @NotNull Command command,
+-                             @NotNull String label,
+-                             @NotNull String @NotNull [] args) {
+-
+-        if (!(sender instanceof Player player)) {
+-            sender.sendMessage("Консоли запрещено.");
+-            return true;
+-        }
+-
+-        if (args.length == 0) {
+-            player.sendMessage("§eИспользование: /" + label + " <оружие>");
+-            player.sendMessage("§7Доступно: " + String.join(", ", PRICES.keySet()));
+-            return true;
+-        }
+-
+-        String name = args[0].toLowerCase(Locale.ROOT);
+-        Double price = PRICES.get(name);
+-
+-        if (price == null) {
+-            player.sendMessage("§cНеизвестное оружие: " + args[0]);
+-            player.sendMessage("§7Доступно: " + String.join(", ", PRICES.keySet()));
+-            return true;
+-        }
+-
+-        if (!EconomyManager.canAfford(player, price)) {
+-            player.sendMessage("§cНедостаточно средств. Нужно: §e" + price
+-                    + "§c, у вас: §e" + EconomyManager.getBalance(player));
+-            return true;
+-        }
+-
+-        if (!EconomyManager.withdraw(player, price)) {
+-            player.sendMessage("§cНе удалось списать деньги.");
+-            return true;
+-        }
+-
+-        giveWeapon(player, name);
+-
+-        player.sendMessage("§aКуплено: §e" + name + " §aза §e" + price);
+-        return true;
+-    }
+-
+-    private void giveWeapon(Player player, String name) {
+-        switch (name) {
+-            case "pistol" -> new Pistol(plugin).givePistol(player);
+-            case "shotgun" -> new Shotgun(plugin).giveShotgun(player);
+-            case "ak" -> new AK(plugin).giveAK(player);
+-            case "sniper" -> new Sniper(plugin).giveSniper(player);
+-            case "rpg" -> new RPG(plugin).giveRPG(player);
+-            case "flamethrower" -> new Flamethrower(plugin).giveFlamethrower(player);
+-            default -> player.sendMessage("§cОшибка: оружие не реализовано.");
+-        }
+-    }
+-
+-    @Override
+-    public List<String> onTabComplete(@NotNull CommandSender sender,
+-                                      @NotNull Command command,
+-                                      @NotNull String alias,
+-                                      @NotNull String @NotNull [] args) {
+-        if (args.length != 1) return List.of();
+-
+-        String prefix = args[0].toLowerCase(Locale.ROOT);
+-        List<String> result = new ArrayList<>();
+-
+-        for (String key : PRICES.keySet()) {
+-            if (key.startsWith(prefix)) {
+-                result.add(key);
+-            }
+-        }
+-        return result;
+-    }
+-}
+\ No newline at end of file
++package ru.millitarytheme.command;
++
++import org.bukkit.command.Command;
++import org.bukkit.command.CommandExecutor;
++import org.bukkit.command.CommandSender;
++import org.bukkit.command.TabCompleter;
++import org.bukkit.entity.Player;
++import org.jetbrains.annotations.NotNull;
++import ru.millitarytheme.EconomyManager;
++import ru.millitarytheme.MillitaryTheme;
++import ru.millitarytheme.guns.AK;
++import ru.millitarytheme.guns.Flamethrower;
++import ru.millitarytheme.guns.Pistol;
++import ru.millitarytheme.guns.RPG;
++import ru.millitarytheme.guns.Shotgun;
++import ru.millitarytheme.guns.Sniper;
++
++import java.util.ArrayList;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++
++public class GunCommand implements CommandExecutor, TabCompleter {
++
++    private static final Map<String, Double> PRICES = new LinkedHashMap<>();
++
++    static {
++        PRICES.put("pistol", 1500.0);
++        PRICES.put("shotgun", 4000.0);
++        PRICES.put("ak", 7000.0);
++        PRICES.put("sniper", 9000.0);
++        PRICES.put("rpg", 12000.0);
++        PRICES.put("flamethrower", 15000.0);
++    }
++
++    private final MillitaryTheme plugin;
++
++    public GunCommand(MillitaryTheme plugin) {
++        this.plugin = plugin;
++    }
++
++    @Override
++    public boolean onCommand(@NotNull CommandSender sender,
++                             @NotNull Command command,
++                             @NotNull String label,
++                             @NotNull String @NotNull [] args) {
++
++        if (!(sender instanceof Player player)) {
++            sender.sendMessage("Консоли запрещено.");
++            return true;
++        }
++
++        if (args.length == 0) {
++            player.sendMessage("§eИспользование: /" + label + " <оружие>");
++            player.sendMessage("§7Доступно: " + String.join(", ", PRICES.keySet()));
++            return true;
++        }
++
++        String name = args[0].toLowerCase(Locale.ROOT);
++        Double price = PRICES.get(name);
++
++        if (price == null) {
++            player.sendMessage("§cНеизвестное оружие: " + args[0]);
++            player.sendMessage("§7Доступно: " + String.join(", ", PRICES.keySet()));
++            return true;
++        }
++
++        if (player.getInventory().firstEmpty() == -1) {
++            player.sendMessage("§cВ инвентаре нет свободного слота.");
++            return true;
++        }
++
++        if (!EconomyManager.canAfford(player, price)) {
++            player.sendMessage("§cНедостаточно средств. Нужно: §e" + price
++                    + "§c, у вас: §e" + EconomyManager.getBalance(player));
++            return true;
++        }
++
++        if (!EconomyManager.withdraw(player, price)) {
++            player.sendMessage("§cНе удалось списать деньги.");
++            return true;
++        }
++
++        giveWeapon(player, name);
++        player.sendMessage("§aКуплено: §e" + name + " §aза §e" + price);
++        return true;
++    }
++
++    private void giveWeapon(Player player, String name) {
++        switch (name) {
++            case "pistol" -> new Pistol(plugin).givePistol(player);
++            case "shotgun" -> new Shotgun(plugin).giveShotgun(player);
++            case "ak" -> new AK(plugin).giveAK(player);
++            case "sniper" -> new Sniper(plugin).giveSniper(player);
++            case "rpg" -> new RPG(plugin).giveRPG(player);
++            case "flamethrower" -> new Flamethrower(plugin).giveFlamethrower(player);
++            default -> player.sendMessage("§cОшибка: оружие не реализовано.");
++        }
++    }
++
++    @Override
++    public List<String> onTabComplete(@NotNull CommandSender sender,
++                                      @NotNull Command command,
++                                      @NotNull String alias,
++                                      @NotNull String @NotNull [] args) {
++        if (args.length != 1) return List.of();
++
++        String prefix = args[0].toLowerCase(Locale.ROOT);
++        List<String> result = new ArrayList<>();
++        for (String key : PRICES.keySet()) {
++            if (key.startsWith(prefix)) {
++                result.add(key);
++            }
++        }
++        return result;
++    }
++}
+-- 
+2.56.1.windows.1
+
+
+From 7800c54e8ed5ce1c6e3dfd2d1942acadfa378f39 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:44:05 +0300
+Subject: [PATCH 24/30] abort startup without rollback or economy and wire
+ listeners
+
+---
+ .../ru/millitarytheme/MillitaryTheme.java     | 62 ++++++++++---------
+ 1 file changed, 34 insertions(+), 28 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/MillitaryTheme.java b/src/main/java/ru/millitarytheme/MillitaryTheme.java
+index 727ede7..bee6bca 100644
+--- a/src/main/java/ru/millitarytheme/MillitaryTheme.java
++++ b/src/main/java/ru/millitarytheme/MillitaryTheme.java
+@@ -2,13 +2,19 @@ package ru.millitarytheme;
+ 
+ import org.bukkit.plugin.Plugin;
+ import org.bukkit.plugin.java.JavaPlugin;
+-
++import ru.florestdev.florestRollback.FlorestRollback;
+ import ru.millitarytheme.command.DroneCommand;
+ import ru.millitarytheme.command.GunCommand;
+ import ru.millitarytheme.drone.DroneManager;
+-import ru.millitarytheme.guns.*;
++import ru.millitarytheme.guns.AK;
++import ru.millitarytheme.guns.Flamethrower;
++import ru.millitarytheme.guns.Pistol;
++import ru.millitarytheme.guns.RPG;
++import ru.millitarytheme.guns.Shotgun;
++import ru.millitarytheme.guns.Sniper;
+ import ru.millitarytheme.listener.DroneListener;
+-import ru.florestdev.florestRollback.FlorestRollback;
++import ru.millitarytheme.listener.GunGuardListener;
++import ru.millitarytheme.listener.PredatorListener;
+ 
+ public final class MillitaryTheme extends JavaPlugin {
+ 
+@@ -16,41 +22,40 @@ public final class MillitaryTheme extends JavaPlugin {
+     private FlorestRollback rollback;
+ 
+     public FlorestRollback getRollback() {
+-        return  rollback;
++        return rollback;
+     }
+ 
+     @Override
+     public void onEnable() {
+-        droneManager = new DroneManager(this);
++        Plugin rollbackPlugin = getServer().getPluginManager().getPlugin("FlorestRollback");
++        if (!(rollbackPlugin instanceof FlorestRollback fr) || !rollbackPlugin.isEnabled()) {
++            getLogger().severe("FlorestRollback не найден или выключен! Плагин отключается.");
++            getServer().getPluginManager().disablePlugin(this);
++            return;
++        }
++        this.rollback = fr;
++
++        if (!EconomyManager.setupEconomy()) {
++            getLogger().severe("Экономика Vault не найдена! Плагин отключается.");
++            getServer().getPluginManager().disablePlugin(this);
++            return;
++        }
+ 
+-        EconomyManager.setupEconomy();
++        droneManager = new DroneManager(this);
+ 
+         if (getCommand("drone") != null) {
+-            getCommand("drone").setExecutor(
+-                    new DroneCommand(droneManager, this)
+-            );
++            getCommand("drone").setExecutor(new DroneCommand(droneManager, this));
+         }
+ 
+         if (getCommand("gun") != null) {
+             getCommand("gun").setExecutor(new GunCommand(this));
+         }
+ 
+-        getServer().getPluginManager().registerEvents(
+-                new DroneListener(droneManager),
+-                this
+-        );
+-
++        getServer().getPluginManager().registerEvents(new DroneListener(droneManager), this);
++        getServer().getPluginManager().registerEvents(new PredatorListener(droneManager), this);
++        getServer().getPluginManager().registerEvents(new GunGuardListener(this), this);
+         getServer().getPluginManager().registerEvents(new InstallRPOnConnect(), this);
+ 
+-        Plugin getter = this.getServer().getPluginManager().getPlugin("FlorestRollback");
+-        if (getter != null) {
+-            rollback = (FlorestRollback) getter;
+-        } else {
+-            getLogger().severe("FlorestRollback is not responding!");
+-            getServer().getPluginManager().disablePlugin(this);
+-        }
+-
+-        // GUNS
+         getServer().getPluginManager().registerEvents(new RPG(this), this);
+         getServer().getPluginManager().registerEvents(new Pistol(this), this);
+         getServer().getPluginManager().registerEvents(new AK(this), this);
+@@ -58,17 +63,18 @@ public final class MillitaryTheme extends JavaPlugin {
+         getServer().getPluginManager().registerEvents(new Sniper(this), this);
+         getServer().getPluginManager().registerEvents(new Flamethrower(this), this);
+ 
+-        getLogger().info("MillitaryTheme enabled.");
++        getLogger().info("MillitaryTheme включён.");
+     }
+ 
+     @Override
+     public void onDisable() {
+-        droneManager.shutdown();
+-
+-        getLogger().info("MillitaryTheme disabled.");
++        if (droneManager != null) {
++            droneManager.shutdown();
++        }
++        getLogger().info("MillitaryTheme выключен.");
+     }
+ 
+     public DroneManager getDroneManager() {
+         return droneManager;
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.56.1.windows.1
+
+
+From 7ed892b7971a3a9ee9f7e6f6b25646edec708f15 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:55:22 +0300
+Subject: [PATCH 25/30] remove cross-region entity explode event
+
+---
+ .../java/ru/millitarytheme/ExplosionUtil.java | 23 ++-----------------
+ 1 file changed, 2 insertions(+), 21 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/ExplosionUtil.java b/src/main/java/ru/millitarytheme/ExplosionUtil.java
+index ce783a0..696d8d4 100644
+--- a/src/main/java/ru/millitarytheme/ExplosionUtil.java
++++ b/src/main/java/ru/millitarytheme/ExplosionUtil.java
+@@ -1,7 +1,5 @@
+ package ru.millitarytheme;
+ 
+-import org.bukkit.Bukkit;
+-import org.bukkit.ExplosionResult;
+ import org.bukkit.Location;
+ import org.bukkit.Material;
+ import org.bukkit.World;
+@@ -9,12 +7,11 @@ import org.bukkit.block.Block;
+ import org.bukkit.block.data.BlockData;
+ import org.bukkit.entity.Entity;
+ import org.bukkit.entity.Player;
+-import org.bukkit.event.entity.EntityExplodeEvent;
+ 
+-import java.util.ArrayList;
+ import java.util.EnumSet;
+ import java.util.HashMap;
+ import java.util.List;
++import java.util.ArrayList;
+ import java.util.Map;
+ import java.util.Set;
+ import java.util.logging.Level;
+@@ -89,28 +86,12 @@ public final class ExplosionUtil {
+             int chunkZ = (int) chunkKey;
+             List<int[]> coords = entry.getValue();
+ 
+-            Bukkit.getRegionScheduler().execute(plugin, world, chunkX, chunkZ, () -> {
+-                List<Block> blocks = new ArrayList<>();
++            org.bukkit.Bukkit.getRegionScheduler().execute(plugin, world, chunkX, chunkZ, () -> {
+                 for (int[] c : coords) {
+                     Block block = world.getBlockAt(c[0], c[1], c[2]);
+                     Material type = block.getType();
+                     if (type.isAir() || PROTECTED_BLOCKS.contains(type)) continue;
+                     if (!ProtectHook.canExplode(block.getLocation(), sourcePlayer)) continue;
+-                    blocks.add(block);
+-                }
+-                if (blocks.isEmpty()) return;
+-
+-                if (sourceEntity != null) {
+-                    EntityExplodeEvent explodeEvent = new EntityExplodeEvent(
+-                            sourceEntity, center, blocks, (float) radius, ExplosionResult.DESTROY);
+-                    Bukkit.getPluginManager().callEvent(explodeEvent);
+-                    if (explodeEvent.isCancelled()) return;
+-                }
+-
+-                for (Block block : blocks) {
+-                    Material type = block.getType();
+-                    if (type.isAir() || PROTECTED_BLOCKS.contains(type)) continue;
+-                    if (!ProtectHook.canExplode(block.getLocation(), sourcePlayer)) continue;
+ 
+                     BlockData oldData = block.getBlockData();
+                     block.setType(Material.AIR, false);
+-- 
+2.56.1.windows.1
+
+
+From ea9f67a6585513fedacb23e738a575a4f1f7c68d Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:55:22 +0300
+Subject: [PATCH 26/30] avoid null entity on crater calls and guard plugin
+ enabled
+
+---
+ .../ru/millitarytheme/drone/PredatorBomb.java    | 16 ++++++++++------
+ 1 file changed, 10 insertions(+), 6 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/drone/PredatorBomb.java b/src/main/java/ru/millitarytheme/drone/PredatorBomb.java
+index d7bb208..f3f022e 100644
+--- a/src/main/java/ru/millitarytheme/drone/PredatorBomb.java
++++ b/src/main/java/ru/millitarytheme/drone/PredatorBomb.java
+@@ -132,7 +132,7 @@ public class PredatorBomb {
+     }
+ 
+     public void makeBomb(Location center) {
+-        ExplosionUtil.makeCrater(plugin, center, 18, 2, "#Drone", owner, arrow);
++        ExplosionUtil.makeCrater(plugin, center, 18, 2, "#Drone", owner, null);
+     }
+ 
+     private void createDustWave(Location center) {
+@@ -152,11 +152,15 @@ public class PredatorBomb {
+             arrow.remove();
+         }
+         if (tnt != null && !tnt.isDead()) {
+-            tnt.getScheduler().execute(plugin, () -> {
+-                if (!tnt.isDead()) {
+-                    tnt.remove();
+-                }
+-            }, null, 1L);
++            if (plugin.isEnabled()) {
++                tnt.getScheduler().execute(plugin, () -> {
++                    if (!tnt.isDead()) {
++                        tnt.remove();
++                    }
++                }, null, 1L);
++            } else {
++                tnt.remove();
++            }
+         }
+     }
+ 
+-- 
+2.56.1.windows.1
+
+
+From 98695b8a871396d3dfb1a72b685c4c5ede3e7ff9 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:55:22 +0300
+Subject: [PATCH 27/30] refund drone cost on abort and sync display via entity
+ scheduler
+
+---
+ .../java/ru/millitarytheme/drone/Drone.java     | 17 +++++++++++++----
+ 1 file changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/drone/Drone.java b/src/main/java/ru/millitarytheme/drone/Drone.java
+index cfe0a39..eb77d14 100644
+--- a/src/main/java/ru/millitarytheme/drone/Drone.java
++++ b/src/main/java/ru/millitarytheme/drone/Drone.java
+@@ -53,12 +53,14 @@ public final class Drone implements ManagedDrone {
+         Bukkit.getRegionScheduler().execute(plugin, spawnLocation, () -> {
+             if (destroyed || !pilot.isOnline() || pilot.isDead()) {
+                 manager.unregister(pilot);
++                ru.millitarytheme.EconomyManager.deposit(pilot, 20000.0);
+                 return;
+             }
+ 
+             World world = spawnLocation.getWorld();
+             if (world == null) {
+                 manager.unregister(pilot);
++                ru.millitarytheme.EconomyManager.deposit(pilot, 20000.0);
+                 return;
+             }
+ 
+@@ -166,9 +168,16 @@ public final class Drone implements ManagedDrone {
+     }
+ 
+     private void syncDisplay(Location location, float yaw, float pitch) {
+-        if (droneDisplay == null || !droneDisplay.isValid()) return;
+-        droneDisplay.teleportAsync(location);
+-        droneDisplay.setRotation(yaw, pitch);
++        ItemDisplay dRef = droneDisplay;
++        if (dRef == null || !plugin.isEnabled()) return;
++        Location target = location.clone();
++        target.setYaw(yaw);
++        target.setPitch(pitch);
++        dRef.getScheduler().execute(plugin, () -> {
++            if (dRef.isValid()) {
++                dRef.teleportAsync(target);
++            }
++        }, null, 1L);
+     }
+ 
+     private Vector getDirection(float yaw, float pitch) {
+@@ -208,7 +217,7 @@ public final class Drone implements ManagedDrone {
+             if (ProtectHook.canExplode(location, pilot)) {
+                 world.createExplosion(location, EXPLOSION_POWER, false, false, pilot);
+             }
+-            ExplosionUtil.makeCrater(plugin, location, 6, 2, "#DroneFlight", pilot, pilot);
++            ExplosionUtil.makeCrater(plugin, location, 6, 2, "#DroneFlight", pilot, null);
+         });
+ 
+         if (shouldReturn) {
+-- 
+2.56.1.windows.1
+
+
+From bbcbf87a2059e3745121542e671499fccd71618a Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:55:22 +0300
+Subject: [PATCH 28/30] refund fpv drone cost on abort and sync display via
+ entity scheduler
+
+---
+ .../java/ru/millitarytheme/drone/FpvDrone.java  | 17 +++++++++++++----
+ 1 file changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/src/main/java/ru/millitarytheme/drone/FpvDrone.java b/src/main/java/ru/millitarytheme/drone/FpvDrone.java
+index 11fe8aa..ad8f9f5 100644
+--- a/src/main/java/ru/millitarytheme/drone/FpvDrone.java
++++ b/src/main/java/ru/millitarytheme/drone/FpvDrone.java
+@@ -53,12 +53,14 @@ public final class FpvDrone implements ManagedDrone {
+         Bukkit.getRegionScheduler().execute(plugin, spawnLocation, () -> {
+             if (destroyed || !pilot.isOnline() || pilot.isDead()) {
+                 manager.unregister(pilot);
++                ru.millitarytheme.EconomyManager.deposit(pilot, 10000.0);
+                 return;
+             }
+ 
+             World world = spawnLocation.getWorld();
+             if (world == null) {
+                 manager.unregister(pilot);
++                ru.millitarytheme.EconomyManager.deposit(pilot, 10000.0);
+                 return;
+             }
+ 
+@@ -171,9 +173,16 @@ public final class FpvDrone implements ManagedDrone {
+     }
+ 
+     private void syncDisplay(Location location, float yaw, float pitch) {
+-        if (droneDisplay == null || !droneDisplay.isValid()) return;
+-        droneDisplay.teleportAsync(location);
+-        droneDisplay.setRotation(yaw, pitch);
++        ItemDisplay dRef = droneDisplay;
++        if (dRef == null || !plugin.isEnabled()) return;
++        Location target = location.clone();
++        target.setYaw(yaw);
++        target.setPitch(pitch);
++        dRef.getScheduler().execute(plugin, () -> {
++            if (dRef.isValid()) {
++                dRef.teleportAsync(target);
++            }
++        }, null, 1L);
+     }
+ 
+     private Vector getDirection(float yaw, float pitch) {
+@@ -234,7 +243,7 @@ public final class FpvDrone implements ManagedDrone {
+             if (ProtectHook.canExplode(location, pilot)) {
+                 world.createExplosion(location, EXPLOSION_POWER, false, false, pilot);
+             }
+-            ExplosionUtil.makeCrater(plugin, location, 4, 2, "#FpvDrone", pilot, pilot);
++            ExplosionUtil.makeCrater(plugin, location, 4, 2, "#FpvDrone", pilot, null);
+         });
+ 
+         if (shouldReturn) {
+-- 
+2.56.1.windows.1
+
+
+From 5eea698df94df6a4e3f186bf3bb404a0bbdf1ed7 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:55:23 +0300
+Subject: [PATCH 29/30] refund predator drone cost on spawn abort
+
+---
+ src/main/java/ru/millitarytheme/drone/MQ1PredatorDrone.java | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/main/java/ru/millitarytheme/drone/MQ1PredatorDrone.java b/src/main/java/ru/millitarytheme/drone/MQ1PredatorDrone.java
+index 7483649..a80c3ae 100644
+--- a/src/main/java/ru/millitarytheme/drone/MQ1PredatorDrone.java
++++ b/src/main/java/ru/millitarytheme/drone/MQ1PredatorDrone.java
+@@ -49,12 +49,14 @@ public final class MQ1PredatorDrone implements ManagedDrone {
+     public void spawn() {
+         Bukkit.getRegionScheduler().execute(plugin, spawnLocation, () -> {
+             if (destroyed || !pilot.isOnline() || pilot.isDead()) {
++                ru.millitarytheme.EconomyManager.deposit(pilot, 45000.0);
+                 if (manager != null) manager.unregister(pilot);
+                 return;
+             }
+ 
+             World world = spawnLocation.getWorld();
+             if (world == null) {
++                ru.millitarytheme.EconomyManager.deposit(pilot, 45000.0);
+                 if (manager != null) manager.unregister(pilot);
+                 return;
+             }
+-- 
+2.56.1.windows.1
+
+
+From 9f6eee5194b073092126f91043bed3e0b83a6140 Mon Sep 17 00:00:00 2001
+From: JavaRoot <timvova2009@mail.ru>
+Date: Tue, 8 Dec 2026 22:55:23 +0300
+Subject: [PATCH 30/30] clear rpg cooldown map on player quit
+
+---
+ src/main/java/ru/millitarytheme/guns/RPG.java | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/src/main/java/ru/millitarytheme/guns/RPG.java b/src/main/java/ru/millitarytheme/guns/RPG.java
+index ca5111c..4cc2c1e 100644
+--- a/src/main/java/ru/millitarytheme/guns/RPG.java
++++ b/src/main/java/ru/millitarytheme/guns/RPG.java
+@@ -96,8 +96,13 @@ public class RPG implements Listener {
+         if (ProtectHook.canExplode(hitLoc, shooter)) {
+             hitLoc.getWorld().createExplosion(hitLoc, 4.0f, false, false, shooter);
+         }
+-        ExplosionUtil.makeCrater(plugin, hitLoc, RADIUS, 0, RPG_TAG, shooter, projectile);
++        ExplosionUtil.makeCrater(plugin, hitLoc, RADIUS, 0, RPG_TAG, shooter, null);
+ 
+         projectile.remove();
+     }
++
++    @EventHandler
++    public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
++        lastShotMs.remove(event.getPlayer().getUniqueId());
++    }
+ }
+-- 
+2.56.1.windows.1
+
