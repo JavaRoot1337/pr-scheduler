@@ -2,7 +2,7 @@ name: Publish FlorestRollback PR
 
 on:
   schedule:
-    - cron: '0 19 9 12 *'
+    - cron: '13 * 9-11 12 *'
   workflow_dispatch:
 
 jobs:
@@ -16,6 +16,12 @@ jobs:
           GH_TOKEN: ${{ secrets.PR_TOKEN }}
         run: |
           set -euo pipefail
+          TARGET_EPOCH=1796857980
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date +%s)" -lt "$TARGET_EPOCH" ]; then
+            echo "Scheduled window not reached yet"
+            exit 0
+          fi
+
           UPSTREAM="FlorestMCServer/FlorestRollback"
           REPO_NAME="FlorestRollback"
           BRANCH="fix/rollback-safety-and-folia"
@@ -24,6 +30,10 @@ jobs:
           if [ -n "$EXISTING" ]; then
             echo "PR already exists: $EXISTING"
             exit 0
+          fi
+
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            sleep $(( (RANDOM % 75) + 15 ))
           fi
 
           gh repo fork "$UPSTREAM" --clone=false || true
