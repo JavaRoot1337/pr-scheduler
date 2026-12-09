@@ -16,7 +16,7 @@ jobs:
           GH_TOKEN: ${{ secrets.PR_TOKEN }}
         run: |
           set -euo pipefail
-          TARGET_EPOCH=1796887140
+          TARGET_EPOCH=1796876250
           if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date +%s)" -lt "$TARGET_EPOCH" ]; then
             echo "Scheduled window not reached yet"
             exit 0
