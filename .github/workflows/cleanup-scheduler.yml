@@ -1,0 +1,48 @@
+name: Scheduled Cleanup Commits
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cleanup-scheduler
+  cancel-in-progress: false
+
+jobs:
+  push-due:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout runner repo
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Push due cleanup commits
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+        run: |
+          set -euo pipefail
+          STATE_DIR="${RUNNER_TEMP}/cleanup-state"
+          git clone --branch cleanup-state --single-branch \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "${STATE_DIR}"
+
+          python cleanup-queue/push_cloud.py "${STATE_DIR}/schedule_manifest.json"
+
+          cd "${STATE_DIR}"
+          if ! git diff --quiet; then
+            git config user.name "JavaRoot"
+            git config user.email "timvova2009@mail.ru"
+            git add schedule_manifest.json
+            git commit -m "update cleanup manifest state"
+            git push origin cleanup-state
+          fi
