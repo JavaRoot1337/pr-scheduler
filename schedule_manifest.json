@@ -1,0 +1,2320 @@
+{
+  "generated_at": "2026-12-09T15:48:56+03:00",
+  "target_daily_total": 55,
+  "remote_reserved": {
+    "2026-12-09": 17,
+    "2026-12-10": 10,
+    "2026-12-11": 9,
+    "2026-12-12": 10,
+    "2026-12-13": 9,
+    "2026-12-14": 9,
+    "2026-12-15": 7,
+    "2026-12-16": 8,
+    "2026-12-17": 9,
+    "2026-12-18": 7,
+    "2026-12-19": 8,
+    "2026-12-20": 7,
+    "2026-12-21": 7,
+    "2026-12-22": 6
+  },
+  "daily_planned": {
+    "2026-12-10": 45,
+    "2026-12-11": 46,
+    "2026-12-12": 45,
+    "2026-12-13": 46,
+    "2026-12-14": 46,
+    "2026-12-15": 48,
+    "2026-12-16": 10
+  },
+  "total_items": 286,
+  "items": [
+    {
+      "repo": "AngerFermaRuna",
+      "branch": "main",
+      "sha": "da74b46e03f9ed955addf81e57202f13203c283d",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T10:13:53+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrums-wiki",
+      "branch": "main",
+      "sha": "ad4b93bcd900c783a0644b3280efd59000581590",
+      "msg": "replace em dashes in README.md",
+      "due_at": "2026-12-10T10:31:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrumweb",
+      "branch": "main",
+      "sha": "22a5e3b4c0f880882992131040c04f6e7cb8a47b",
+      "msg": "replace em dashes in README.md",
+      "due_at": "2026-12-10T10:49:27+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "2fe198ad6a068e4f3c8d57875c9dedecb43baa9c",
+      "msg": "clean README.md",
+      "due_at": "2026-12-10T11:07:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "bioproject",
+      "branch": "main",
+      "sha": "2ce6cbc3efc438f551600b327d2421fab3684b3c",
+      "msg": "replace em dashes in DESIGN.md",
+      "due_at": "2026-12-10T11:25:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "BlockEnchantedItem",
+      "branch": "main",
+      "sha": "23181af8988c1acc82522eaf47444365cf0f973f",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T11:42:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "chapman-red-test",
+      "branch": "main",
+      "sha": "ac483b22213cce7eac9f068361a56aeecf52def9",
+      "msg": "replace em dashes in README.md",
+      "due_at": "2026-12-10T12:00:33+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "3662973229e61bc5ada150b4b5816ad3d594e590",
+      "msg": "drop tracked target artifacts and iml file",
+      "due_at": "2026-12-10T12:18:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterDamager",
+      "branch": "main",
+      "sha": "28833d3ac17a5d187e316aa844d771e90be0a1c0",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T12:36:07+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "endereggrespawn",
+      "branch": "main",
+      "sha": "acac4068da06d9f49a14d4323bee23a5a3ff9385",
+      "msg": "switch config logs to russian",
+      "due_at": "2026-12-10T12:53:53+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "aece6f939a6d2f07420301c6c649d77d3a24ff1b",
+      "msg": "untrack local env db logs pycache and agent files",
+      "due_at": "2026-12-10T13:11:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "f289dd01669f185a90a4d6bd7b61b802b47a4546",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T13:29:27+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FunWarden-recode",
+      "branch": "main",
+      "sha": "ffcc861bdab34ed6f599df80ca3039a0a4275388",
+      "msg": "untrack test sources",
+      "due_at": "2026-12-10T13:47:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "javaenchant-folia-test",
+      "branch": "main",
+      "sha": "266edabf721309d17f89ee51821a3e4b34bcf1b6",
+      "msg": "update english readme link",
+      "due_at": "2026-12-10T14:05:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "JavaRoot1337",
+      "branch": "main",
+      "sha": "de0175278992a461f49ea2e4ea9060facde0d8f8",
+      "msg": "replace em dashes in README.md",
+      "due_at": "2026-12-10T14:22:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "javarootbio-lock",
+      "branch": "main",
+      "sha": "29c68ff1302fec75bd57653223c442a4dbd7cf43",
+      "msg": "untrack agent instructions file",
+      "due_at": "2026-12-10T14:40:33+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "killevents-javaroot1337-flaudz1337",
+      "branch": "main",
+      "sha": "4b7faba4037a6e76e185b6faf5450796e71827b6",
+      "msg": "drop inline comment in history db",
+      "due_at": "2026-12-10T14:58:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-master-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "08c0db85a3a7da32cbdba7f4ef2a9ed8bc354212",
+      "msg": "expose plugin logger accessor",
+      "due_at": "2026-12-10T15:16:07+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-SocialAddon-master-patch-tg-proxy",
+      "branch": "main",
+      "sha": "fb26cd54ad9357b8a87a5cbda87d375ce7d1a657",
+      "msg": "untrack build output directory",
+      "due_at": "2026-12-10T15:33:53+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "moderwork",
+      "branch": "main",
+      "sha": "629972b750662752f6962360af8e3952709db90b",
+      "msg": "configure maven source and resource directories",
+      "due_at": "2026-12-10T15:51:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PacketFVX",
+      "branch": "main",
+      "sha": "2044dc798e20efcca37b6b68012fab5976d79452",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T16:09:27+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PixelMOTD-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "4e02a05158d71a0de4afa186581a1ac921266cc9",
+      "msg": "remove emojis from ci workflow",
+      "due_at": "2026-12-10T16:27:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "94d7c21501c8efc30e42fd42765785a8b015b0c8",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T16:45:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "rtp",
+      "branch": "main",
+      "sha": "0adf5142de7a72e4a5370d0b3bbb781e0d6990ed",
+      "msg": "extract safe location finder",
+      "due_at": "2026-12-10T17:02:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SAutoRestart",
+      "branch": "main",
+      "sha": "9c5f2f14d9230f5d45d48f8b55a473c8a093cdcd",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T17:20:33+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "seller",
+      "branch": "main",
+      "sha": "51c22ba1689ed54300a5e5804daf1f15e85b3150",
+      "msg": "clean lifecycle logs and drop prefix helper",
+      "due_at": "2026-12-10T17:38:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "serverprotect-private",
+      "branch": "main",
+      "sha": "918673db63f0a4807bcabde3ce69125520941fb3",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T17:56:07+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SindCheck",
+      "branch": "main",
+      "sha": "fce32fa5fc237db021bebae18c58b11bf676acd0",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T18:13:53+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "snowballfight",
+      "branch": "main",
+      "sha": "44f9bf1086f4b0a8051ff3a0c2c39d336ac2265c",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T18:31:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "spark-web",
+      "branch": "main",
+      "sha": "a2f7435651212862c439cd227cce2d411c0e443f",
+      "msg": "replace em dashes in README.md",
+      "due_at": "2026-12-10T18:49:27+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "tg_anon_send_bot",
+      "branch": "main",
+      "sha": "cce2c1faf7248f030a7146af439fa37fd8b2511f",
+      "msg": "catch telegram api error instead of bare exception",
+      "due_at": "2026-12-10T19:07:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "web-for-minecraft-server-smp",
+      "branch": "main",
+      "sha": "2ba790c65364a6b020194a45c164a9dbac2c71b1",
+      "msg": "replace em dashes in README.md",
+      "due_at": "2026-12-10T19:25:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "AngerFermaRuna",
+      "branch": "main",
+      "sha": "1113c7f509cb393c3acdef508f40dd265dff7ff0",
+      "msg": "drop tracked target build artifacts",
+      "due_at": "2026-12-10T19:42:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrums-wiki",
+      "branch": "main",
+      "sha": "d58756f818453b63a634435fecfca5bd310a4cb2",
+      "msg": "replace em dashes in kak-igrat.md",
+      "due_at": "2026-12-10T20:00:33+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrumweb",
+      "branch": "main",
+      "sha": "7f398304150d80f1e1524e53e12809052dda8cad",
+      "msg": "replace em dashes in index.html",
+      "due_at": "2026-12-10T20:18:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "7308c34bfad0ed85a4e116c8417c20f643c2c320",
+      "msg": "clean migrations.py",
+      "due_at": "2026-12-10T20:36:07+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "bioproject",
+      "branch": "main",
+      "sha": "d0846f51240d9e86ff4e74d396628484daef0296",
+      "msg": "replace em dashes in app.js",
+      "due_at": "2026-12-10T20:53:53+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "BlockEnchantedItem",
+      "branch": "main",
+      "sha": "a2c9251e1ec92cc4e3d679f175caaa190abf9071",
+      "msg": "clean comments and russian logs in main class",
+      "due_at": "2026-12-10T21:11:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "chapman-red-test",
+      "branch": "main",
+      "sha": "20a38d752caa90a4d047c6a15d3752d24587df78",
+      "msg": "replace em dashes in index.html",
+      "due_at": "2026-12-10T21:29:27+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "eb1ca0ba4a1b352498f8ac1fa861815f64bb2295",
+      "msg": "add strict whitelist gitignore",
+      "due_at": "2026-12-10T21:47:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterDamager",
+      "branch": "main",
+      "sha": "4f8035d51fc8b2a955f9a167831e7e0e64b1972a",
+      "msg": "drop tracked target build artifacts",
+      "due_at": "2026-12-10T22:05:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "endereggrespawn",
+      "branch": "main",
+      "sha": "b7a39e4eb7c41bfcc8baf8ecd90507d3d5026f5e",
+      "msg": "switch plugin lifecycle logs to russian",
+      "due_at": "2026-12-10T22:22:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "d4e7de00f071e128d6df61893a26e241df98f59f",
+      "msg": "clean GAMEPLAY.md",
+      "due_at": "2026-12-10T22:40:33+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "67a444b0ddb170d91a1005d90db9dc7beadc6f1f",
+      "msg": "drop tracked target build artifacts",
+      "due_at": "2026-12-10T22:58:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FunWarden-recode",
+      "branch": "main",
+      "sha": "aaa9802212099729e0a7b09b27001508a60dcfa2",
+      "msg": "replace em dashes in help output",
+      "due_at": "2026-12-10T23:16:07+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "javaenchant-folia-test",
+      "branch": "main",
+      "sha": "5f42e25e76bef8d85ad21f95b0b19d7ee147c2ca",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-11T10:13:42+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "javarootbio-lock",
+      "branch": "main",
+      "sha": "db1f50cc442ebcb4964ac09db704040cc8762577",
+      "msg": "strip comments and replace em dashes in style.css",
+      "due_at": "2026-12-11T10:31:05+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "killevents-javaroot1337-flaudz1337",
+      "branch": "main",
+      "sha": "060888df6a3b83bde5794c38bc0434d9497df571",
+      "msg": "replace em dash in russian locale",
+      "due_at": "2026-12-11T10:48:29+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-master-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "da001753c6bce22e27038b757122b45e2acdea2c",
+      "msg": "log login update failure instead of printStackTrace",
+      "due_at": "2026-12-11T11:05:52+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-SocialAddon-master-patch-tg-proxy",
+      "branch": "main",
+      "sha": "bc3b355770f0476f0b4f01e9445d6a34b3d65753",
+      "msg": "remove emojis and template wording from messages",
+      "due_at": "2026-12-11T11:23:16+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "moderwork",
+      "branch": "main",
+      "sha": "2a200db30e320ef16be40e87b5f45449addcc73f",
+      "msg": "clean lifecycle logs and plugin setup",
+      "due_at": "2026-12-11T11:40:39+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PacketFVX",
+      "branch": "main",
+      "sha": "4971abac9c7749fd78130391d6dab3d0fee77334",
+      "msg": "drop inline comment in geo calc",
+      "due_at": "2026-12-11T11:58:03+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PixelMOTD-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "9e0132cc06f4941b1146dced87584ddf7eaf7b27",
+      "msg": "log language init error through logger",
+      "due_at": "2026-12-11T12:15:26+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "68e57ac082abb4ca71e996be1e9db033e1a296fa",
+      "msg": "drop tracked target artifacts and iml file",
+      "due_at": "2026-12-11T12:32:50+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "rtp",
+      "branch": "main",
+      "sha": "70a520dda8619c79256e5ecdeef3362a45acfd4d",
+      "msg": "extract post teleport effects manager",
+      "due_at": "2026-12-11T12:50:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SAutoRestart",
+      "branch": "main",
+      "sha": "ed3a1863ad79614bb3ca7a64d3cad5c90377d52f",
+      "msg": "drop tracked target artifacts and iml file",
+      "due_at": "2026-12-11T13:07:37+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "seller",
+      "branch": "main",
+      "sha": "2c8376d3e7cc672f3ca0e89d21657f2dc319a2ef",
+      "msg": "remove prefix injection in command responses",
+      "due_at": "2026-12-11T13:25:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "serverprotect-private",
+      "branch": "main",
+      "sha": "439c313f3066b5c0cef5a788f64c5e08035a395f",
+      "msg": "remove symbol emoji from usp command output",
+      "due_at": "2026-12-11T13:42:23+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SindCheck",
+      "branch": "main",
+      "sha": "89008ca023d2593475660ffe1122920f68273888",
+      "msg": "replace printStackTrace and chatcolor with adventure",
+      "due_at": "2026-12-11T13:59:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "snowballfight",
+      "branch": "main",
+      "sha": "d9e6ec5d89bcf2665d0c80722c66809d1045a569",
+      "msg": "drop tracked jar and test folder",
+      "due_at": "2026-12-11T14:17:10+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "spark-web",
+      "branch": "main",
+      "sha": "ccb5fa97e4f52c1314d672f293afe4d26aa11c8f",
+      "msg": "replace em dashes in professions.json",
+      "due_at": "2026-12-11T14:34:34+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "tg_anon_send_bot",
+      "branch": "main",
+      "sha": "52597fc020ed889a7e6d53b3987a0eaddd1a5fe8",
+      "msg": "rewrite minimal english readme",
+      "due_at": "2026-12-11T14:51:57+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "web-for-minecraft-server-smp",
+      "branch": "main",
+      "sha": "1d289f83ec2e13adfe93768672f8758b50fc97cc",
+      "msg": "replace em dashes in READMERU.md",
+      "due_at": "2026-12-11T15:09:21+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "AngerFermaRuna",
+      "branch": "main",
+      "sha": "603d57285b807efd0d291391631040ceac85588a",
+      "msg": "remove static instance and normalize startup logs",
+      "due_at": "2026-12-11T15:26:44+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrums-wiki",
+      "branch": "main",
+      "sha": "1e92afd986fda2ca8deee161bf8795f307c225be",
+      "msg": "replace em dashes in komandy.md",
+      "due_at": "2026-12-11T15:44:08+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrumweb",
+      "branch": "main",
+      "sha": "434cf3f26ca1c41c3001dcf1b5f40bda34f4c52e",
+      "msg": "replace em dashes in README.md",
+      "due_at": "2026-12-11T16:01:31+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "978a81cdff0422182d3e75cdb0870dc2b1ce2f3e",
+      "msg": "clean members.py",
+      "due_at": "2026-12-11T16:18:55+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "bioproject",
+      "branch": "main",
+      "sha": "92093accc7fcd296b4a2a04f336154de828eb936",
+      "msg": "replace em dashes in index.html",
+      "due_at": "2026-12-11T16:36:18+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "BlockEnchantedItem",
+      "branch": "main",
+      "sha": "be21d2170ff19ba51d52abe2406305a9b29f882d",
+      "msg": "remove slop and use adventure text in enchantment handler",
+      "due_at": "2026-12-11T16:53:42+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "chapman-red-test",
+      "branch": "main",
+      "sha": "18cd1393c66a280a00dfbb4a6fc68e02a3c93b43",
+      "msg": "replace em dashes in scene.js",
+      "due_at": "2026-12-11T17:11:05+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "5d19175f3d7811a880393300e0b17e75eb59e85c",
+      "msg": "clean comments and slop in cheatercheck",
+      "due_at": "2026-12-11T17:28:29+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterDamager",
+      "branch": "main",
+      "sha": "cb1a082548954cb76f77ebbadc0854dd395dc7d2",
+      "msg": "remove static instance and clean logs in main class",
+      "due_at": "2026-12-11T17:45:52+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "endereggrespawn",
+      "branch": "main",
+      "sha": "d17ad0478049d921daae05bfe7c03e31e7879f39",
+      "msg": "rewrite minimal english readme",
+      "due_at": "2026-12-11T18:03:16+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "be4f02de11e5f37d4818217b1009f355092c65a0",
+      "msg": "clean README.md",
+      "due_at": "2026-12-11T18:20:39+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "dd7400b12c01a63b3a88cae639b02d5a67ecde38",
+      "msg": "remove empty todo data manager stub",
+      "due_at": "2026-12-11T18:38:03+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FunWarden-recode",
+      "branch": "main",
+      "sha": "39a965d298770185852e95f42fbf7a9a12082594",
+      "msg": "replace em dashes in loot editor gui",
+      "due_at": "2026-12-11T18:55:26+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "javarootbio-lock",
+      "branch": "main",
+      "sha": "c4b4930cbd6615d52e2e0e3eaec3671a49496ff6",
+      "msg": "strip comments and replace em dashes in index.html",
+      "due_at": "2026-12-11T19:12:50+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "killevents-javaroot1337-flaudz1337",
+      "branch": "main",
+      "sha": "3b8e3b340ba2bd9ca7d89c4238e7aced0aa4574f",
+      "msg": "replace em dash in russian readme",
+      "due_at": "2026-12-11T19:30:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-master-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "f562053ddb10b82fd76c098297a72cbc946e13c7",
+      "msg": "simplify totp status messages",
+      "due_at": "2026-12-11T19:47:37+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-SocialAddon-master-patch-tg-proxy",
+      "branch": "main",
+      "sha": "e5f277dee164445029fc13a264af15ccdf0acf5c",
+      "msg": "replace print stack trace with logger",
+      "due_at": "2026-12-11T20:05:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "moderwork",
+      "branch": "main",
+      "sha": "c0db15da7a91105662bcad33cb332cdecc87ccb1",
+      "msg": "strip inline comments from moder command",
+      "due_at": "2026-12-11T20:22:23+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PixelMOTD-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "9e7862d8adc4bbb588553843d505e9cbcfa8ee1e",
+      "msg": "replace print stack trace with logger",
+      "due_at": "2026-12-11T20:39:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "5b670c6888882983370f4558f19f55397c2a39e5",
+      "msg": "remove shadowed fake paper and bukkit api stubs",
+      "due_at": "2026-12-11T20:57:10+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "rtp",
+      "branch": "main",
+      "sha": "5b328cf24ac691d490669d3f3e42bba4c031ef29",
+      "msg": "delegate finder and effects with russian logs",
+      "due_at": "2026-12-11T21:14:34+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SAutoRestart",
+      "branch": "main",
+      "sha": "bdecd895b361a12b7988c28f72af3f10d95d162e",
+      "msg": "remove comments from main plugin class",
+      "due_at": "2026-12-11T21:31:57+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "seller",
+      "branch": "main",
+      "sha": "ad88fb2c3c736d26400e167ccac8cbcccb9585d0",
+      "msg": "remove prefix injection in menu messages",
+      "due_at": "2026-12-11T21:49:21+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "serverprotect-private",
+      "branch": "main",
+      "sha": "d44fb87524a0684d02d8338ba45ae0f08b83a81d",
+      "msg": "replace printStackTrace with plugin logger warning",
+      "due_at": "2026-12-11T22:06:44+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SindCheck",
+      "branch": "main",
+      "sha": "e6913c55c03becd4978e51ec27c9110097bc2ccf",
+      "msg": "clean command handler messages and formatting",
+      "due_at": "2026-12-11T22:24:08+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "snowballfight",
+      "branch": "main",
+      "sha": "5ce3d0e32e5191b94998ba56bc2dadce8ca54077",
+      "msg": "remove static singleton and javadoc from main class",
+      "due_at": "2026-12-11T22:41:31+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "spark-web",
+      "branch": "main",
+      "sha": "f7ad77027753cabb1cd45d71b3d33f060b557eb5",
+      "msg": "replace em dashes in server.js",
+      "due_at": "2026-12-11T22:58:55+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "tg_anon_send_bot",
+      "branch": "main",
+      "sha": "74eef4e225ac5e65d2d67440b89439ce8c23f140",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-11T23:16:18+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "web-for-minecraft-server-smp",
+      "branch": "main",
+      "sha": "8288240a2bbb5412818b04d7c756d0dcb88effad",
+      "msg": "replace em dashes in index.html",
+      "due_at": "2026-12-12T10:13:53+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "AngerFermaRuna",
+      "branch": "main",
+      "sha": "ed6a448b84896179b99611afd88c6314e5435ec6",
+      "msg": "translate command responses to russian and drop banners",
+      "due_at": "2026-12-12T10:31:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrums-wiki",
+      "branch": "main",
+      "sha": "f7a9f77ac80c40ac5a79f8747da74ad145d83037",
+      "msg": "replace em dashes in raznye-mehaniki.md",
+      "due_at": "2026-12-12T10:49:27+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrumweb",
+      "branch": "main",
+      "sha": "c65ab131221c90b111728100db9a73fe36fc884e",
+      "msg": "replace em dashes in App.tsx",
+      "due_at": "2026-12-12T11:07:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "3e84b586be1e87b054405929dc7058633e3d9f04",
+      "msg": "clean requests.py",
+      "due_at": "2026-12-12T11:25:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "BlockEnchantedItem",
+      "branch": "main",
+      "sha": "10cf3216966476dfa35d43317c6cee5b6eb0d77c",
+      "msg": "deduplicate allowed enchantments and normalize config comments",
+      "due_at": "2026-12-12T11:42:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "51782ed7b80e8d272e19d8aa0e626297ee178e47",
+      "msg": "clean comments and slop in anydeskcommand",
+      "due_at": "2026-12-12T12:00:33+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterDamager",
+      "branch": "main",
+      "sha": "3e326767e52ef64b9fe455708a01359e63d858f7",
+      "msg": "switch placeholders to percent style and drop prefix",
+      "due_at": "2026-12-12T12:18:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "endereggrespawn",
+      "branch": "main",
+      "sha": "293d1609c524f72ac737e2abdb3e5517c72b98ab",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-12T12:36:07+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "1356c5f6d618f61b3422f20800e79b961a48bbab",
+      "msg": "clean __init__.py",
+      "due_at": "2026-12-12T12:53:53+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "94ad8e7a592e7917b0e0099ba398a3d8a9d2f1c4",
+      "msg": "remove singleton startup banner and dead data calls",
+      "due_at": "2026-12-12T13:11:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FunWarden-recode",
+      "branch": "main",
+      "sha": "d6f5fda397aa70c48493a8d79bd2ab905e409b12",
+      "msg": "replace em dash in loader error",
+      "due_at": "2026-12-12T13:29:27+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "javarootbio-lock",
+      "branch": "main",
+      "sha": "24782cf449ebffecb575ef54847ed2b5af01cabb",
+      "msg": "strip comments and replace em dashes in config.js",
+      "due_at": "2026-12-12T13:47:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-master-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "9d522b0ef617247212f3405d32e3e9f3c19890b5",
+      "msg": "add russian documentation link",
+      "due_at": "2026-12-12T14:05:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-SocialAddon-master-patch-tg-proxy",
+      "branch": "main",
+      "sha": "abe3bb2f05e55362e0c748f0d971e30f0166bbc8",
+      "msg": "log discord messaging errors via slf4j",
+      "due_at": "2026-12-12T14:22:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "moderwork",
+      "branch": "main",
+      "sha": "b5a8827295b5550092530e0c3ee7946b413ed747",
+      "msg": "remove debug comments and fix logging",
+      "due_at": "2026-12-12T14:40:33+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PixelMOTD-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "cae0c92206ad9976da89061fa2bb75e02df79ef5",
+      "msg": "strip redundant comments in motd cache",
+      "due_at": "2026-12-12T14:58:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "b996f39a83e421ca8fca851e55f59460417c26dd",
+      "msg": "remove unused duplicate anvil listener",
+      "due_at": "2026-12-12T15:16:07+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "rtp",
+      "branch": "main",
+      "sha": "90e706dc21b0f4d66f40dde5028f2e5e2ae5843a",
+      "msg": "replace kancelyarit title in config",
+      "due_at": "2026-12-12T15:33:53+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SAutoRestart",
+      "branch": "main",
+      "sha": "726bfcdf230630ffd9be28a0277f6d0153092851",
+      "msg": "simplify adventure hex formatting and percent placeholders",
+      "due_at": "2026-12-12T15:51:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "seller",
+      "branch": "main",
+      "sha": "1cf30c4044f91f6497e822c51a3a35217d64fdef",
+      "msg": "remove prefix entry and clean message text",
+      "due_at": "2026-12-12T16:09:27+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "serverprotect-private",
+      "branch": "main",
+      "sha": "2af7e13357060fa969cfab4043edb893ac364735",
+      "msg": "log config save errors via plugin logger",
+      "due_at": "2026-12-12T16:27:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SindCheck",
+      "branch": "main",
+      "sha": "e1de27549ca17024becc87daceb01a74468fce2b",
+      "msg": "run verification completion on main thread",
+      "due_at": "2026-12-12T16:45:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "snowballfight",
+      "branch": "main",
+      "sha": "d6dd8feb6b3653cc6b9425ccbf149d0908b1e9ac",
+      "msg": "clean snowball listener and clear cooldowns on quit",
+      "due_at": "2026-12-12T17:02:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "spark-web",
+      "branch": "main",
+      "sha": "e7680cf8b3cfefa158a809233483f8c9f38d6463",
+      "msg": "replace em dashes in routes.js",
+      "due_at": "2026-12-12T17:20:33+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "web-for-minecraft-server-smp",
+      "branch": "main",
+      "sha": "58a75d161280961a9867afb2ac75b10d1516887c",
+      "msg": "replace em dashes in README.md",
+      "due_at": "2026-12-12T17:38:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "AngerFermaRuna",
+      "branch": "main",
+      "sha": "27cff249eb33789bf62ac47dadd8dbd464fa72d7",
+      "msg": "fix hex replacement bug and switch to percent placeholders",
+      "due_at": "2026-12-12T17:56:07+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrums-wiki",
+      "branch": "main",
+      "sha": "4e77cb0729ac4c4bdfc779a1e3bd36b8f320598a",
+      "msg": "replace em dashes in ssylki.md",
+      "due_at": "2026-12-12T18:13:53+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrumweb",
+      "branch": "main",
+      "sha": "18e58e1dd1f170485a12c1353b8462d811a8ee23",
+      "msg": "replace em dashes in SiteChrome.tsx",
+      "due_at": "2026-12-12T18:31:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "28b883d7fcf6160c42b8057a80ea4b4dbf30693f",
+      "msg": "clean broadcast.py",
+      "due_at": "2026-12-12T18:49:27+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "BlockEnchantedItem",
+      "branch": "main",
+      "sha": "fc8f6c770b52ae176fc6b11f970f7eb9d8987002",
+      "msg": "update english readme",
+      "due_at": "2026-12-12T19:07:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "53572e8d4a00f316b8f7a863640d2378ece89217",
+      "msg": "clean comments and slop in cheatercheckcommand",
+      "due_at": "2026-12-12T19:25:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterDamager",
+      "branch": "main",
+      "sha": "cea1d491c0b0e9986022f36ad63a37162920a017",
+      "msg": "clean banner comments in config",
+      "due_at": "2026-12-12T19:42:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "1a7d3858e35c17651df638ff3176420329790f34",
+      "msg": "clean config.py",
+      "due_at": "2026-12-12T20:00:33+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "1a6b9b0ecc40266228399a136ecdbb3994a82c4b",
+      "msg": "simplify hex color parsing utility",
+      "due_at": "2026-12-12T20:18:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FunWarden-recode",
+      "branch": "main",
+      "sha": "2760c5b51f2be820fe7337f85dde3835126bc227",
+      "msg": "replace em dash in paste logger",
+      "due_at": "2026-12-12T20:36:07+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "javarootbio-lock",
+      "branch": "main",
+      "sha": "c0335b978ee6f2fbc3347ff6a9bb04d512ef7bcb",
+      "msg": "strip comments and replace em dashes in script.js",
+      "due_at": "2026-12-12T20:53:53+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-master-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "85eb62c9cb5af1619c3d8109d9b73be7d038e7b0",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-12T21:11:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-SocialAddon-master-patch-tg-proxy",
+      "branch": "main",
+      "sha": "852b2f33395a280b6f5896e50cdcdd2334711443",
+      "msg": "log telegram api errors via slf4j",
+      "due_at": "2026-12-12T21:29:27+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "moderwork",
+      "branch": "main",
+      "sha": "1792988e83f8212af1e2ba6751d36a85a23c77f8",
+      "msg": "remove comments from player listener",
+      "due_at": "2026-12-12T21:47:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PixelMOTD-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "784c4346b711fb55b1ee44cb421774f945ce4355",
+      "msg": "strip section banners and comments in parser",
+      "due_at": "2026-12-12T22:05:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "84282d35f1d32ee2656f5c30b6c32e05f39717d5",
+      "msg": "remove static singleton and comments in main class",
+      "due_at": "2026-12-12T22:22:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "rtp",
+      "branch": "main",
+      "sha": "a035764270a175c0262b3d521b8f4d1091d20086",
+      "msg": "translate plugin metadata to russian",
+      "due_at": "2026-12-12T22:40:33+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SAutoRestart",
+      "branch": "main",
+      "sha": "9977fe5f0e0eef49027f9bf9710ec49488049dd3",
+      "msg": "extract restart safety and world save notifier",
+      "due_at": "2026-12-12T22:58:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "seller",
+      "branch": "main",
+      "sha": "359034b02e2753701c209ae58f24562fe40e139d",
+      "msg": "rewrite minimal english readme",
+      "due_at": "2026-12-12T23:16:07+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "serverprotect-private",
+      "branch": "main",
+      "sha": "9891112a2653fcc129be4de6f9d34820cfc3f524",
+      "msg": "replace printStackTrace in hash helper with logger",
+      "due_at": "2026-12-13T10:13:42+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SindCheck",
+      "branch": "main",
+      "sha": "8cfd9b24e8dcfd8b03f7f955a713ee8872f571df",
+      "msg": "remove prefix and use percent placeholders in config",
+      "due_at": "2026-12-13T10:31:05+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "snowballfight",
+      "branch": "main",
+      "sha": "47ad4a60712386f397bd2c669428e8e3fceeab96",
+      "msg": "remove unused helper and duplicate config save",
+      "due_at": "2026-12-13T10:48:29+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "spark-web",
+      "branch": "main",
+      "sha": "c63eae753ee51307c28c0b2a75ec06543e6b95c5",
+      "msg": "replace em dashes in creators.json",
+      "due_at": "2026-12-13T11:05:52+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "web-for-minecraft-server-smp",
+      "branch": "main",
+      "sha": "cb6c945e7e7bf2f02d163161280fa5c9231faf28",
+      "msg": "replace em dashes in README.md",
+      "due_at": "2026-12-13T11:23:16+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "AngerFermaRuna",
+      "branch": "main",
+      "sha": "7262418f04475aadb5c33982d96ef9e0d5c0330a",
+      "msg": "track notified admins by uuid instead of player instance",
+      "due_at": "2026-12-13T11:40:39+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrumweb",
+      "branch": "main",
+      "sha": "5ddb2f4be1d6efea5c93d2ca93a44f41d46bbae2",
+      "msg": "replace em dashes in landing-data.ts",
+      "due_at": "2026-12-13T11:58:03+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "18482d18f9c85b1dd42accc5ef5bbc80b2091a58",
+      "msg": "clean channels.py",
+      "due_at": "2026-12-13T12:15:26+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "BlockEnchantedItem",
+      "branch": "main",
+      "sha": "dbe7fd8c4d645f1bdc0ac4b6111c408905db3793",
+      "msg": "add russian readme",
+      "due_at": "2026-12-13T12:32:50+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "547aef1a70b1455bc0582ed349beac953fe9a162",
+      "msg": "clean comments and slop in checkcommand",
+      "due_at": "2026-12-13T12:50:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterDamager",
+      "branch": "main",
+      "sha": "c2b5754f7c2d357d897e772dc6e166ac6c322f63",
+      "msg": "remove prefix kancelyarit and old placeholders in messages",
+      "due_at": "2026-12-13T13:07:37+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "bf726d3ba7e528e100140cd113a1b52780f067dd",
+      "msg": "clean models.py",
+      "due_at": "2026-12-13T13:25:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "ebe817d1aae195fec4782c2da2d2b015d3bde25c",
+      "msg": "translate config logs and load defaults from resource",
+      "due_at": "2026-12-13T13:42:23+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FunWarden-recode",
+      "branch": "main",
+      "sha": "4d1f6e18a0ea2c0fea6ed8c2c29099e6d8e4f0fb",
+      "msg": "use percent placeholders in death commands",
+      "due_at": "2026-12-13T13:59:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-SocialAddon-master-patch-tg-proxy",
+      "branch": "main",
+      "sha": "4f45bf1bede3764f66807d8d94dd79b6c341958d",
+      "msg": "log vk api errors via slf4j",
+      "due_at": "2026-12-13T14:17:10+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "moderwork",
+      "branch": "main",
+      "sha": "6aa6fe511facd6e81d8867111504eadc04d2e65c",
+      "msg": "clean comments in mode manager",
+      "due_at": "2026-12-13T14:34:34+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PixelMOTD-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "dcd2eb609938f391795ec7dc41150e1444f0d81e",
+      "msg": "drop trivial comments in bukkit metrics",
+      "due_at": "2026-12-13T14:51:57+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "f2a68c749838783b47310bfb1aede65171091c0c",
+      "msg": "use adventure lore and clean enchantment adapter",
+      "due_at": "2026-12-13T15:09:21+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "rtp",
+      "branch": "main",
+      "sha": "1162ae7bf5be73f990bcdc47c0b2d1d2ba201d84",
+      "msg": "add minimal english readme",
+      "due_at": "2026-12-13T15:26:44+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SAutoRestart",
+      "branch": "main",
+      "sha": "2df2d1741fbc20db59d7e9632950647433e58b3c",
+      "msg": "clean javadoc and delegate notifications in restart manager",
+      "due_at": "2026-12-13T15:44:08+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "seller",
+      "branch": "main",
+      "sha": "ad19edd459bde85902dea2cd74931d54820a1ff1",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-13T16:01:31+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "serverprotect-private",
+      "branch": "main",
+      "sha": "da1c8bd62ea4378df810d0f84c255feb7fceb65b",
+      "msg": "simplify russian config comments without kancelyarit",
+      "due_at": "2026-12-13T16:18:55+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SindCheck",
+      "branch": "main",
+      "sha": "70ae9e5c27676c47ad2003f8fa8946fedd38aafd",
+      "msg": "add english readme",
+      "due_at": "2026-12-13T16:36:18+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "snowballfight",
+      "branch": "main",
+      "sha": "16149dda0911d1cc7525ee1b5be8f018ab6b2642",
+      "msg": "normalize snowball config comments",
+      "due_at": "2026-12-13T16:53:42+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "spark-web",
+      "branch": "main",
+      "sha": "73ea24196a9ef7b3a14953560ccdc79c24f598d9",
+      "msg": "replace em dashes in index.html",
+      "due_at": "2026-12-13T17:11:05+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "web-for-minecraft-server-smp",
+      "branch": "main",
+      "sha": "ee6b6619b917c2a0217668ec969ba6562aef3e5d",
+      "msg": "replace em dashes in HomePage.tsx",
+      "due_at": "2026-12-13T17:28:29+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "AngerFermaRuna",
+      "branch": "main",
+      "sha": "db317f60ae66c8e4452bdd6e8af34ea5e29783f3",
+      "msg": "remove prefix and use percent placeholders in messages",
+      "due_at": "2026-12-13T17:45:52+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrumweb",
+      "branch": "main",
+      "sha": "1908c252ab3dc75ef9d788372aa9a2f0573e9608",
+      "msg": "replace em dashes in HomePage.tsx",
+      "due_at": "2026-12-13T18:03:16+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "8a3431bceb709b4dbc627c4cdbfdbe6295a5cb71",
+      "msg": "clean links.py",
+      "due_at": "2026-12-13T18:20:39+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "48d44501db59e03151ca34eb7ee80f5c3f717bc8",
+      "msg": "clean comments and slop in freezecommand",
+      "due_at": "2026-12-13T18:38:03+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterDamager",
+      "branch": "main",
+      "sha": "d924036d807fe1ebe3e063207a8f9271c72c07e2",
+      "msg": "add english readme",
+      "due_at": "2026-12-13T18:55:26+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "8b2666d36ee95e11f7b1b329a8273d1b231d4668",
+      "msg": "clean admin.py",
+      "due_at": "2026-12-13T19:12:50+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "5dd396fe60b6c686b7f622b077131f5f8179320e",
+      "msg": "drop prefix system and switch to percent placeholders",
+      "due_at": "2026-12-13T19:30:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FunWarden-recode",
+      "branch": "main",
+      "sha": "fce4fdff9be56f87909d79c16fceb609951bcc25",
+      "msg": "replace em dash in plugin description",
+      "due_at": "2026-12-13T19:47:37+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-SocialAddon-master-patch-tg-proxy",
+      "branch": "main",
+      "sha": "635363dc68e682b21b53c7af3bfa9031d88245c5",
+      "msg": "log geoip lookup errors via slf4j",
+      "due_at": "2026-12-13T20:05:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "moderwork",
+      "branch": "main",
+      "sha": "2974ad7e84624ad812bb42495eb82b0dc7ed0ba7",
+      "msg": "strip comments from color utility",
+      "due_at": "2026-12-13T20:22:23+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PixelMOTD-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "4f205f73ed9138b34e89571227715198bd18703c",
+      "msg": "drop trivial comments in bungee metrics",
+      "due_at": "2026-12-13T20:39:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "658232b109820b263196e50fe45c9bf4075dacea",
+      "msg": "clean anvil event handler and remove spam logs",
+      "due_at": "2026-12-13T20:57:10+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "rtp",
+      "branch": "main",
+      "sha": "26d4de3d8d17ac85fd5fcebc01d2d211f3a96609",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-13T21:14:34+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SAutoRestart",
+      "branch": "main",
+      "sha": "047c97603a906e9a6cd1a8309e8cb8d1084a49b7",
+      "msg": "clean command handler comments and unify responses",
+      "due_at": "2026-12-13T21:31:57+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "serverprotect-private",
+      "branch": "main",
+      "sha": "f9a2813b9162a4dafafda35f919af535dd3fbe25",
+      "msg": "rewrite english readme without dashes",
+      "due_at": "2026-12-13T21:49:21+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SindCheck",
+      "branch": "main",
+      "sha": "e25ffc29f383e5e688847836b136b00d576570d7",
+      "msg": "add russian readme",
+      "due_at": "2026-12-13T22:06:44+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "snowballfight",
+      "branch": "main",
+      "sha": "6b0d1f87e5f2b041e8d879fffc25b78af7570b77",
+      "msg": "simplify snowball messages",
+      "due_at": "2026-12-13T22:24:08+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "spark-web",
+      "branch": "main",
+      "sha": "289fdf318af34bebd913ce78c05e1505501f35c2",
+      "msg": "replace em dashes in main.js",
+      "due_at": "2026-12-13T22:41:31+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "AngerFermaRuna",
+      "branch": "main",
+      "sha": "e83fc069e33c75fb9456f07ee8b3fed02ae34ba6",
+      "msg": "update english readme",
+      "due_at": "2026-12-13T22:58:55+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrumweb",
+      "branch": "main",
+      "sha": "dcb59c068c530ad941812f5c4e1f6b9cd29ba775",
+      "msg": "replace em dashes in TeamPage.tsx",
+      "due_at": "2026-12-13T23:16:18+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "25a6af9db065f4901cb4c7ae6b51ed981ac0df29",
+      "msg": "clean protection.py",
+      "due_at": "2026-12-14T10:13:42+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "8e2b0c86b5ddfd81409b64758ff493ecb71dc219",
+      "msg": "clean comments and slop in screensharecommand",
+      "due_at": "2026-12-14T10:31:05+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterDamager",
+      "branch": "main",
+      "sha": "5f49f3291d0b1e680bf67107afbc816eba3776ab",
+      "msg": "add russian readme",
+      "due_at": "2026-12-14T10:48:29+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "4d5cee04b29e85ca1d635ee184e5622fa0ff1e9a",
+      "msg": "clean menu.py",
+      "due_at": "2026-12-14T11:05:52+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "92d5adbc5470e90e9df75f47a2d427960f5fbce3",
+      "msg": "remove todo stubs and noisy gps target logs",
+      "due_at": "2026-12-14T11:23:16+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FunWarden-recode",
+      "branch": "main",
+      "sha": "65ebd377d1ac7c3c631169dba1c781df2daf9a67",
+      "msg": "normalize yaml comments and placeholders",
+      "due_at": "2026-12-14T11:40:39+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-SocialAddon-master-patch-tg-proxy",
+      "branch": "main",
+      "sha": "ab3ddd3461c1fe766d0c0ac40ff840829774db02",
+      "msg": "add minimal english readme",
+      "due_at": "2026-12-14T11:58:03+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "moderwork",
+      "branch": "main",
+      "sha": "9110597d8f63cdcfc9d9fb310f0e4559b8510b8e",
+      "msg": "remove prefix and clean russian messages",
+      "due_at": "2026-12-14T12:15:26+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PixelMOTD-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "f2338d7d2c6037d61d917c28f3b7544890aea6eb",
+      "msg": "drop trivial comments in velocity metrics",
+      "due_at": "2026-12-14T12:32:50+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "51fa30c974ccd2d70185cb80d80fb36670bd3356",
+      "msg": "clean block break listener and simplify damage logic",
+      "due_at": "2026-12-14T12:50:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SAutoRestart",
+      "branch": "main",
+      "sha": "87898458c2845fa2470a5295cf5e94df8657f666",
+      "msg": "remove prefix and kancelyarit in config",
+      "due_at": "2026-12-14T13:07:37+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "serverprotect-private",
+      "branch": "main",
+      "sha": "a597c653d6293275e05b03a7d69e59a07cd34348",
+      "msg": "add russian readme",
+      "due_at": "2026-12-14T13:25:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "snowballfight",
+      "branch": "main",
+      "sha": "6f155a7c74949b0130ceb43811b6978606b0454d",
+      "msg": "rewrite english readme without duplication or dashes",
+      "due_at": "2026-12-14T13:42:23+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "spark-web",
+      "branch": "main",
+      "sha": "493d56978327083d06aedd6aa04e133324dc9e4a",
+      "msg": "replace em dashes in creators.js",
+      "due_at": "2026-12-14T13:59:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "AngerFermaRuna",
+      "branch": "main",
+      "sha": "79a3c866ff743c9ddeca2d839603348389f28dc9",
+      "msg": "add russian readme",
+      "due_at": "2026-12-14T14:17:10+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "astrumweb",
+      "branch": "main",
+      "sha": "a86ddf81f5854ac96126cebcf03db064a58ba929",
+      "msg": "replace em dashes in verify script",
+      "due_at": "2026-12-14T14:34:34+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "9eadd0621485eaa10c19b51d9957b927363ba98e",
+      "msg": "clean settings.py",
+      "due_at": "2026-12-14T14:51:57+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "25dffad564d5c4eb12abd755baa2a4d454dd534e",
+      "msg": "clean comments and slop in setchecklocationcommand",
+      "due_at": "2026-12-14T15:09:21+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "787f142e6d19e66642ae5f969de7c8a77daa02f9",
+      "msg": "clean promo.py",
+      "due_at": "2026-12-14T15:26:44+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "06023d5a177b3a8b7fd474ac6c01c4f4350775e2",
+      "msg": "fix iterator removal and switch actionbar to percent placeholder",
+      "due_at": "2026-12-14T15:44:08+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FunWarden-recode",
+      "branch": "main",
+      "sha": "b0c84c1efffe45e23ee06f94e4e43c6fee3022c7",
+      "msg": "rewrite minimal english readme",
+      "due_at": "2026-12-14T16:01:31+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "LimboAuth-SocialAddon-master-patch-tg-proxy",
+      "branch": "main",
+      "sha": "26b5ce1defeda63856c2e6955b0ece45b5675191",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-14T16:18:55+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "moderwork",
+      "branch": "main",
+      "sha": "c4b387851d3dcbba90e5a1a463acba482872b454",
+      "msg": "rewrite minimal english readme",
+      "due_at": "2026-12-14T16:36:18+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PixelMOTD-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "865b47b21bc138dae23bc65869183c4aec9bcb49",
+      "msg": "add russian documentation link",
+      "due_at": "2026-12-14T16:53:42+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "d70d76aa7a9f72502390f51e8507ad01ffa7237e",
+      "msg": "clean command responses using adventure components",
+      "due_at": "2026-12-14T17:11:05+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SAutoRestart",
+      "branch": "main",
+      "sha": "cdca2f2e78c16d803e23741308e641a6e82f3e28",
+      "msg": "add english readme",
+      "due_at": "2026-12-14T17:28:29+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "snowballfight",
+      "branch": "main",
+      "sha": "c2665cce0cbbf7d04559fb3e4f359236395107a5",
+      "msg": "add russian readme",
+      "due_at": "2026-12-14T17:45:52+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "spark-web",
+      "branch": "main",
+      "sha": "0503e6633be122683334434362c9d1d6d4102024",
+      "msg": "replace em dashes in views.js",
+      "due_at": "2026-12-14T18:03:16+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "4b67d7e0e8c5d3134ef4cc5922b5f168f2d3001d",
+      "msg": "clean states.py",
+      "due_at": "2026-12-14T18:20:39+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "bcb59c83c4d815c0ef9f643c738d111ee858c7b4",
+      "msg": "clean comments and slop in unfreezecommand",
+      "due_at": "2026-12-14T18:38:03+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "80862c8b405dfcd2b99262cc21ba4a5da9cf86c9",
+      "msg": "clean rating.py",
+      "due_at": "2026-12-14T18:55:26+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "2c5781dd4d4a664e7f74bec15229abe496e74b7d",
+      "msg": "extract custom item effects and animation applier",
+      "due_at": "2026-12-14T19:12:50+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FunWarden-recode",
+      "branch": "main",
+      "sha": "7de55ef05bcd078619112eecafcfdd5c1ffcb199",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-14T19:30:13+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "moderwork",
+      "branch": "main",
+      "sha": "802c6fec7af478027757fde145c51c1db82d6d48",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-14T19:47:37+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "PixelMOTD-patch-velocity-3.4.0",
+      "branch": "main",
+      "sha": "e4b3818faddb985e2439c71eed0e41ae34ed4bd9",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-14T20:05:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "b5efd157444f3219103015d76ffa975338c8beec",
+      "msg": "normalize blocked blocks config comment",
+      "due_at": "2026-12-14T20:22:23+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "SAutoRestart",
+      "branch": "main",
+      "sha": "79abda113fad40c2978da54350f644c751a799ed",
+      "msg": "add russian readme",
+      "due_at": "2026-12-14T20:39:47+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "e46b713e5a43c50c0c4414b231cd9fedebc77f78",
+      "msg": "clean stats.py",
+      "due_at": "2026-12-14T20:57:10+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "bb438e85b0317ad063f60b79facf6e0c0f27ac57",
+      "msg": "clean comments and slop in pluginconfig",
+      "due_at": "2026-12-14T21:14:34+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "3bb681df9101aad846b49cb6a8bc534fb032cd91",
+      "msg": "clean support.py",
+      "due_at": "2026-12-14T21:31:57+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "e9e6d4c776063f5ccad539234a576555fa38b940",
+      "msg": "clean item manager and remove printStackTrace and emoji",
+      "due_at": "2026-12-14T21:49:21+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "e04eea25b0747bc310e7f80be92dd7db0604499d",
+      "msg": "update english readme",
+      "due_at": "2026-12-14T22:06:44+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "a992d84e6c5f75f017370cb655331af75ae4c3a6",
+      "msg": "clean welcome.py",
+      "due_at": "2026-12-14T22:24:08+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "100cfbe6c7b33aac1a06d1c87dd474948c5e58eb",
+      "msg": "clean comments and slop in freezelistener",
+      "due_at": "2026-12-14T22:41:31+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "5c81052e8e46f564ef7665aaf138c25bd70cfd99",
+      "msg": "clean texts.py",
+      "due_at": "2026-12-14T22:58:55+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "623441dbf7d3ad65695f29984dce8dca0e0e89f1",
+      "msg": "clean comments and logging in recipe manager",
+      "due_at": "2026-12-14T23:16:18+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "Plugin-Minecraft-burplugin",
+      "branch": "main",
+      "sha": "d3af4f9fbdeea21619cb7d60f945209df31349a9",
+      "msg": "add russian readme",
+      "due_at": "2026-12-15T10:13:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "a26835b4ce6824f7df3759f3c9c5096b37e567e5",
+      "msg": "clean callbacks.py",
+      "due_at": "2026-12-15T10:30:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "cfa8bb4c0a902befbfac2d638bda256aff8aff4a",
+      "msg": "clean comments and slop in playerdatalistener",
+      "due_at": "2026-12-15T10:46:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "19fb0b0653a988c8c24daf3b26b6b75675156757",
+      "msg": "clean mines.py",
+      "due_at": "2026-12-15T11:03:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "9573d44a0f4bc22231495e8e361400c900d2beb4",
+      "msg": "use unprefixed percent messages in compass listener",
+      "due_at": "2026-12-15T11:20:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "d5f9a11b1f6d3c1ee33f40fdc7adb09da90f684d",
+      "msg": "clean approve_queue.py",
+      "due_at": "2026-12-15T11:36:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "79fe0d936b85bf44f3444cda578367722d29763e",
+      "msg": "clean comments and slop in playerdisconnectlistener",
+      "due_at": "2026-12-15T11:53:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "c7c44657a82202b375c660e8053f301c84bfb4a1",
+      "msg": "clean main.py",
+      "due_at": "2026-12-15T12:10:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "14ea90625734d3fee0d50159b06c6f2cdeb47289",
+      "msg": "remove empty handler stubs and comments in item listener",
+      "due_at": "2026-12-15T12:26:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "75f493d5601f31f42f1adeaf223133eacb007282",
+      "msg": "clean filters.py",
+      "due_at": "2026-12-15T12:43:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "b678bdab3ca34c7b5207b2d47cb231f6ce8c4897",
+      "msg": "clean comments and slop in playerjoinlistener",
+      "due_at": "2026-12-15T13:00:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "20caa08d2332e431a0fb98ce79e2ff70b49bae0d",
+      "msg": "clean blocked.py",
+      "due_at": "2026-12-15T13:16:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "9b92b1f8174b80c0e1e2c2afdbf5322d0475b309",
+      "msg": "clean gps command and remove prefix calls",
+      "due_at": "2026-12-15T13:33:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "6eb25b8279ff44e820a3926004b65fb29afcfc30",
+      "msg": "clean scheduler.py",
+      "due_at": "2026-12-15T13:50:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "6ddddc61fad0b1ba55bda66acdf51f057007e629",
+      "msg": "clean comments and slop in afkmanager",
+      "due_at": "2026-12-15T14:06:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "ffa7bed11acb29c0f6a2b8c84e79b7a3f03af3b2",
+      "msg": "clean db.py",
+      "due_at": "2026-12-15T14:23:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "ac120757f20b26e908da0073dda210838e81eb0a",
+      "msg": "clean main command and remove prefix calls",
+      "due_at": "2026-12-15T14:40:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "bc7c800671e1c326d1800010310226aaf88ba897",
+      "msg": "clean ui.py",
+      "due_at": "2026-12-15T14:56:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "1e66534f105e3064ed18608e5663a5be9c5684a3",
+      "msg": "clean comments and slop in checkmanager",
+      "due_at": "2026-12-15T15:13:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "e0432cac5df2463ed40269b24a3ede0873eaaf04",
+      "msg": "clean subscription.py",
+      "due_at": "2026-12-15T15:30:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "864b7e38d01b4354bfcdee526b57c04b1f0cf510",
+      "msg": "remove banner comments from config",
+      "due_at": "2026-12-15T15:46:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "a69b2d7b84f1758b0dbc89a208c470f3120e5e05",
+      "msg": "clean ru.py",
+      "due_at": "2026-12-15T16:03:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "efdce92877cc310898a967f2f5263bea19b645a2",
+      "msg": "clean comments and slop in freezemanager",
+      "due_at": "2026-12-15T16:20:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "916054a531f53484a501d733fccfca0ed944e8e8",
+      "msg": "clean 001_initial.py",
+      "due_at": "2026-12-15T16:36:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "13bbbcfe19486544ea1f3b35849664eeba46c3f6",
+      "msg": "remove emoji and switch placeholders in items config",
+      "due_at": "2026-12-15T16:53:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "autoacceptbot",
+      "branch": "main",
+      "sha": "fe46e0e0780dd79367260a94f483fc0862609e31",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-15T17:10:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "86ac565e10b4bed97bdaaab1ea4995800825b83a",
+      "msg": "clean comments and slop in messagemanager",
+      "due_at": "2026-12-15T17:26:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "43760e137ff825259064354d24a7acaa55d8dc2e",
+      "msg": "clean 007_no_energy_guilds.py",
+      "due_at": "2026-12-15T17:43:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "76075b59f1ada991f00a0a7d806750412c8ac326",
+      "msg": "remove prefix kancelyarit and brace placeholders in messages",
+      "due_at": "2026-12-15T18:00:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "dba3b54a415d76ccaf5081c89a689bc16f7bc625",
+      "msg": "clean comments and slop in chatutils",
+      "due_at": "2026-12-15T18:16:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "b96b233ee0d26762fab2b64c6ccdd93d6e6a5189",
+      "msg": "clean 009_artifacts_guild_levels.py",
+      "due_at": "2026-12-15T18:33:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "863cf564b8418d6f02c272396155936c79c32de2",
+      "msg": "update english readme",
+      "due_at": "2026-12-15T18:50:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "fec45270ce66c2a30871f7b84c0887705d9d95a3",
+      "msg": "clean comments and slop in cheatsconfig",
+      "due_at": "2026-12-15T19:06:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "80cf3e4dffdc66392cbd2f9e5ed21029def245ee",
+      "msg": "clean 013_mine_purchase_counters.py",
+      "due_at": "2026-12-15T19:23:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "FTUpdate",
+      "branch": "main",
+      "sha": "99d88edbdde7e82e3fd852bcc4a52b08307f4aa6",
+      "msg": "add russian readme",
+      "due_at": "2026-12-15T19:40:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "6f06b254694c3ddb8c78c3bb7c31c9bf690711a1",
+      "msg": "clean comments and slop in config",
+      "due_at": "2026-12-15T19:56:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "0c41e8311416038b563a3c027e094fa7375aa338",
+      "msg": "clean 014_activity_log_alerts.py",
+      "due_at": "2026-12-15T20:13:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "d008ead231519d6d3253af6272a159e71c63a4f1",
+      "msg": "clean comments and slop in discordwebhook",
+      "due_at": "2026-12-15T20:30:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "47bd01023f2af5773b9d1a4ef9214286c9352782",
+      "msg": "clean activity_log.py",
+      "due_at": "2026-12-15T20:46:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "1fa29dfdf45a8bfd384345747ef60bb96c3f20b5",
+      "msg": "clean comments and slop in filemanager",
+      "due_at": "2026-12-15T21:03:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "fc30fa7ddd3f9fbda5c97293e922a4764dde48e3",
+      "msg": "clean anticheat.py",
+      "due_at": "2026-12-15T21:20:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "5ec8399d51dbaf96d2712f21076c18db4f153b8b",
+      "msg": "clean comments and slop in jsonutils",
+      "due_at": "2026-12-15T21:36:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "96d4a3f4767256f249ba6493386fb9f35202b32f",
+      "msg": "clean broadcast.py",
+      "due_at": "2026-12-15T21:53:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "3d3bfa998789e55a7402f2d3c468a3444f6ce070",
+      "msg": "normalize placeholders and messages in config.yml",
+      "due_at": "2026-12-15T22:10:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "1a54db22269cac0594c770af7418714e9f6f55b5",
+      "msg": "clean efficiency.py",
+      "due_at": "2026-12-15T22:26:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "a4590238c78ed627bd373ae389136ff4ae3de1b5",
+      "msg": "normalize placeholders and messages in onquit_commands.yml",
+      "due_at": "2026-12-15T22:43:20+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "33bb8c8e2cee39b5f3505c94bb841ce6da767103",
+      "msg": "clean mines.py",
+      "due_at": "2026-12-15T23:00:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "647ae3d4397c16aca7116d22ddc0a5acc0ff8551",
+      "msg": "normalize placeholders and messages in onstart_commands.yml",
+      "due_at": "2026-12-15T23:16:40+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "bed1d4cdff85d91e8cca8541b1854cd80f9c85c7",
+      "msg": "clean notifications.py",
+      "due_at": "2026-12-16T10:45:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "ee9eb3a6b12821f1409ae86452cbf183eea31a33",
+      "msg": "rewrite english readme without emoji or dashes",
+      "due_at": "2026-12-16T12:05:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "412a2428cdf75fdc15c91d0bea47716e19f718bc",
+      "msg": "clean promo.py",
+      "due_at": "2026-12-16T13:25:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "CheaterCheck",
+      "branch": "main",
+      "sha": "e1dd6771b119ccf06cc238414c4590742b2764c7",
+      "msg": "add russian readme",
+      "due_at": "2026-12-16T14:45:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "23a661125cc4c2f1d3a7a70f0cb8dfa45d1ff8df",
+      "msg": "clean quests.py",
+      "due_at": "2026-12-16T16:05:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "fa1ccae3ea7a614f3732cdbf47b4f131ac3ca598",
+      "msg": "clean rating.py",
+      "due_at": "2026-12-16T17:25:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "6f857ff20c4702414698c3b94330aad07b57eaff",
+      "msg": "clean referrals.py",
+      "due_at": "2026-12-16T18:45:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "685fc0fe105d05fa4ae17bc0b0c9c1daf46a7131",
+      "msg": "clean weekly_announcement.py",
+      "due_at": "2026-12-16T20:05:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "9b1509690d2dc09d8b14da1abf75f48db53a7278",
+      "msg": "clean ECONOMY.md",
+      "due_at": "2026-12-16T21:25:00+03:00",
+      "status": "pending"
+    },
+    {
+      "repo": "farmbotik",
+      "branch": "main",
+      "sha": "85198bce276d54c52927874c7120467980c6231a",
+      "msg": "add russian documentation",
+      "due_at": "2026-12-16T22:45:00+03:00",
+      "status": "pending"
+    }
+  ]
+}
