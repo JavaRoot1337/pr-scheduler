@@ -34,7 +34,9 @@
       "sha": "da74b46e03f9ed955addf81e57202f13203c283d",
       "msg": "add strict whitelist gitignore",
       "due_at": "2026-12-10T10:13:53+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "2c934f5a09952af78017bd7655ae5b7088083ba0",
+      "pushed_at": "2026-12-10T22:35:01+03:00"
     },
     {
       "repo": "astrums-wiki",
@@ -42,7 +44,9 @@
       "sha": "ad4b93bcd900c783a0644b3280efd59000581590",
       "msg": "replace em dashes in README.md",
       "due_at": "2026-12-10T10:31:40+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "f6ca7c8bfe9ad36fca367fd820e6f596e83378c7",
+      "pushed_at": "2026-12-10T22:35:01+03:00"
     },
     {
       "repo": "astrumweb",
@@ -50,7 +54,9 @@
       "sha": "22a5e3b4c0f880882992131040c04f6e7cb8a47b",
       "msg": "replace em dashes in README.md",
       "due_at": "2026-12-10T10:49:27+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "eadc1432b245498b9af45715d2718a30ec356fa0",
+      "pushed_at": "2026-12-10T22:35:01+03:00"
     },
     {
       "repo": "autoacceptbot",
