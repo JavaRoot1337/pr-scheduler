@@ -124,7 +124,9 @@
       "sha": "acac4068da06d9f49a14d4323bee23a5a3ff9385",
       "msg": "switch config logs to russian",
       "due_at": "2026-12-10T12:53:53+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "2a756c6b218802617253848163f49e38bfd16f54",
+      "pushed_at": "2026-12-12T20:46:28+03:00"
     },
     {
       "repo": "farmbotik",
@@ -132,7 +134,9 @@
       "sha": "aece6f939a6d2f07420301c6c649d77d3a24ff1b",
       "msg": "untrack local env db logs pycache and agent files",
       "due_at": "2026-12-10T13:11:40+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "c99f4197ed54deaeb79337fe2d1b06d1d0d6763e",
+      "pushed_at": "2026-12-12T20:46:28+03:00"
     },
     {
       "repo": "FTUpdate",
@@ -140,7 +144,9 @@
       "sha": "f289dd01669f185a90a4d6bd7b61b802b47a4546",
       "msg": "add strict whitelist gitignore",
       "due_at": "2026-12-10T13:29:27+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "3eff24100f63af5bc9daebbc09074a901d88aff0",
+      "pushed_at": "2026-12-12T20:46:28+03:00"
     },
     {
       "repo": "FunWarden-recode",
