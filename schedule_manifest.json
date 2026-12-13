@@ -184,7 +184,9 @@
       "sha": "29c68ff1302fec75bd57653223c442a4dbd7cf43",
       "msg": "untrack agent instructions file",
       "due_at": "2026-12-10T14:40:33+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "e11d6231dcf4eebfd0215b58dddecc507ff2a7ec",
+      "pushed_at": "2026-12-14T01:51:30+03:00"
     },
     {
       "repo": "killevents-javaroot1337-flaudz1337",
@@ -192,7 +194,9 @@
       "sha": "4b7faba4037a6e76e185b6faf5450796e71827b6",
       "msg": "drop inline comment in history db",
       "due_at": "2026-12-10T14:58:20+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "9dd4598e67eff8ab5a105bca31254d681cece9a7",
+      "pushed_at": "2026-12-14T01:51:30+03:00"
     },
     {
       "repo": "LimboAuth-master-patch-velocity-3.4.0",
@@ -200,7 +204,9 @@
       "sha": "08c0db85a3a7da32cbdba7f4ef2a9ed8bc354212",
       "msg": "expose plugin logger accessor",
       "due_at": "2026-12-10T15:16:07+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "c6b4421e62b971f3df3c44286b8f363ca3e5e140",
+      "pushed_at": "2026-12-14T01:51:30+03:00"
     },
     {
       "repo": "LimboAuth-SocialAddon-master-patch-tg-proxy",
