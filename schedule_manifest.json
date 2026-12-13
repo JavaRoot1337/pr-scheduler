@@ -154,7 +154,9 @@
       "sha": "ffcc861bdab34ed6f599df80ca3039a0a4275388",
       "msg": "untrack test sources",
       "due_at": "2026-12-10T13:47:13+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "a413b6333d4e5ed18d368906bba5997d1177c7fe",
+      "pushed_at": "2026-12-13T10:13:20+03:00"
     },
     {
       "repo": "javaenchant-folia-test",
@@ -162,7 +164,9 @@
       "sha": "266edabf721309d17f89ee51821a3e4b34bcf1b6",
       "msg": "update english readme link",
       "due_at": "2026-12-10T14:05:00+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "dd3e23d991bc95fc98d142fcfcbd068f0b1e882b",
+      "pushed_at": "2026-12-13T10:13:20+03:00"
     },
     {
       "repo": "JavaRoot1337",
@@ -170,7 +174,9 @@
       "sha": "de0175278992a461f49ea2e4ea9060facde0d8f8",
       "msg": "replace em dashes in README.md",
       "due_at": "2026-12-10T14:22:47+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "49fbcd56fb484bbd0e369f77cc4f50dbd9cd5b1f",
+      "pushed_at": "2026-12-13T10:13:20+03:00"
     },
     {
       "repo": "javarootbio-lock",
