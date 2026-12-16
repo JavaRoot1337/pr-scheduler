@@ -304,7 +304,9 @@
       "sha": "fce32fa5fc237db021bebae18c58b11bf676acd0",
       "msg": "add strict whitelist gitignore",
       "due_at": "2026-12-10T18:13:53+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "5ffeba57558e13a6c0d0feb37fd5ec3cde780484",
+      "pushed_at": "2026-12-16T17:41:09+03:00"
     },
     {
       "repo": "snowballfight",
@@ -312,7 +314,9 @@
       "sha": "44f9bf1086f4b0a8051ff3a0c2c39d336ac2265c",
       "msg": "add strict whitelist gitignore",
       "due_at": "2026-12-10T18:31:40+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "a9281949a36ba94a3e207e9072b53b0fad23a6da",
+      "pushed_at": "2026-12-16T17:41:09+03:00"
     },
     {
       "repo": "spark-web",
@@ -320,7 +324,9 @@
       "sha": "a2f7435651212862c439cd227cce2d411c0e443f",
       "msg": "replace em dashes in README.md",
       "due_at": "2026-12-10T18:49:27+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "ea4a804ce983316ca617454c9ffda98f33ca8726",
+      "pushed_at": "2026-12-16T17:41:09+03:00"
     },
     {
       "repo": "tg_anon_send_bot",
