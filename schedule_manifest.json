@@ -274,7 +274,9 @@
       "sha": "9c5f2f14d9230f5d45d48f8b55a473c8a093cdcd",
       "msg": "add strict whitelist gitignore",
       "due_at": "2026-12-10T17:20:33+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "715ff31f741601742b222b1a24110d83cacc53b4",
+      "pushed_at": "2026-12-16T06:20:37+03:00"
     },
     {
       "repo": "seller",
@@ -282,7 +284,9 @@
       "sha": "51c22ba1689ed54300a5e5804daf1f15e85b3150",
       "msg": "clean lifecycle logs and drop prefix helper",
       "due_at": "2026-12-10T17:38:20+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "507fa7f91a23a49b4229900f9c502124070501e9",
+      "pushed_at": "2026-12-16T06:20:37+03:00"
     },
     {
       "repo": "serverprotect-private",
@@ -290,7 +294,9 @@
       "sha": "918673db63f0a4807bcabde3ce69125520941fb3",
       "msg": "add strict whitelist gitignore",
       "due_at": "2026-12-10T17:56:07+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "5acd720ff77ce0860683b47b2732473b6022e1e5",
+      "pushed_at": "2026-12-16T06:20:37+03:00"
     },
     {
       "repo": "SindCheck",
