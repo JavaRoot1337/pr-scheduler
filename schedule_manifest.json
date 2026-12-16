@@ -334,7 +334,9 @@
       "sha": "cce2c1faf7248f030a7146af439fa37fd8b2511f",
       "msg": "catch telegram api error instead of bare exception",
       "due_at": "2026-12-10T19:07:13+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "2027560fe86c768fd2c8d0d7adbb27e8219d758f",
+      "pushed_at": "2026-12-17T01:22:20+03:00"
     },
     {
       "repo": "web-for-minecraft-server-smp",
@@ -342,7 +344,9 @@
       "sha": "2ba790c65364a6b020194a45c164a9dbac2c71b1",
       "msg": "replace em dashes in README.md",
       "due_at": "2026-12-10T19:25:00+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "16d58980d660ea7d731a83ee5e3bdf06c013230b",
+      "pushed_at": "2026-12-17T01:22:20+03:00"
     },
     {
       "repo": "AngerFermaRuna",
@@ -350,7 +354,9 @@
       "sha": "1113c7f509cb393c3acdef508f40dd265dff7ff0",
       "msg": "drop tracked target build artifacts",
       "due_at": "2026-12-10T19:42:47+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "fda19370a4af9338c995710d8c3dd7a46d2eb06e",
+      "pushed_at": "2026-12-17T01:22:20+03:00"
     },
     {
       "repo": "astrums-wiki",
