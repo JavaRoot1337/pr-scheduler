@@ -364,7 +364,9 @@
       "sha": "d58756f818453b63a634435fecfca5bd310a4cb2",
       "msg": "replace em dashes in kak-igrat.md",
       "due_at": "2026-12-10T20:00:33+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "78cc98e401a960fb2994100d518a869fefc78d37",
+      "pushed_at": "2026-12-17T05:37:43+03:00"
     },
     {
       "repo": "astrumweb",
@@ -372,7 +374,9 @@
       "sha": "7f398304150d80f1e1524e53e12809052dda8cad",
       "msg": "replace em dashes in index.html",
       "due_at": "2026-12-10T20:18:20+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "35e088c744d1ab4d5623ed279b6e075936363926",
+      "pushed_at": "2026-12-17T05:37:43+03:00"
     },
     {
       "repo": "autoacceptbot",
@@ -380,7 +384,9 @@
       "sha": "7308c34bfad0ed85a4e116c8417c20f643c2c320",
       "msg": "clean migrations.py",
       "due_at": "2026-12-10T20:36:07+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "6f71cdd6f2ad02b8883b3d63c0df1500f8f3c30c",
+      "pushed_at": "2026-12-17T05:37:43+03:00"
     },
     {
       "repo": "bioproject",
