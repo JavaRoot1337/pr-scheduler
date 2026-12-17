@@ -484,7 +484,9 @@
       "sha": "5f42e25e76bef8d85ad21f95b0b19d7ee147c2ca",
       "msg": "add russian documentation",
       "due_at": "2026-12-11T10:13:42+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "5c0b71b3dd8c73d0545001b86e83436a02f5fbe6",
+      "pushed_at": "2026-12-18T02:16:51+03:00"
     },
     {
       "repo": "javarootbio-lock",
@@ -492,7 +494,9 @@
       "sha": "db1f50cc442ebcb4964ac09db704040cc8762577",
       "msg": "strip comments and replace em dashes in style.css",
       "due_at": "2026-12-11T10:31:05+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "53ca99c60e7bccd2fd1c747c458e22a561e4282d",
+      "pushed_at": "2026-12-18T02:16:51+03:00"
     },
     {
       "repo": "killevents-javaroot1337-flaudz1337",
@@ -500,7 +504,9 @@
       "sha": "060888df6a3b83bde5794c38bc0434d9497df571",
       "msg": "replace em dash in russian locale",
       "due_at": "2026-12-11T10:48:29+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "5ac0b7d2bbfecb3746c06784f123a26bd78c6936",
+      "pushed_at": "2026-12-18T02:16:51+03:00"
     },
     {
       "repo": "LimboAuth-master-patch-velocity-3.4.0",
