@@ -394,7 +394,9 @@
       "sha": "d0846f51240d9e86ff4e74d396628484daef0296",
       "msg": "replace em dashes in app.js",
       "due_at": "2026-12-10T20:53:53+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "af07cf46477f774a95651367871aad406ad15113",
+      "pushed_at": "2026-12-17T11:52:13+03:00"
     },
     {
       "repo": "BlockEnchantedItem",
@@ -402,7 +404,9 @@
       "sha": "a2c9251e1ec92cc4e3d679f175caaa190abf9071",
       "msg": "clean comments and russian logs in main class",
       "due_at": "2026-12-10T21:11:40+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "82f6ad45a9ca256e1f75166a004e684dc5103a1f",
+      "pushed_at": "2026-12-17T11:52:13+03:00"
     },
     {
       "repo": "chapman-red-test",
@@ -410,7 +414,9 @@
       "sha": "20a38d752caa90a4d047c6a15d3752d24587df78",
       "msg": "replace em dashes in index.html",
       "due_at": "2026-12-10T21:29:27+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "9a0cb18bb17621b14d2941ca3399df68db153ed4",
+      "pushed_at": "2026-12-17T11:52:13+03:00"
     },
     {
       "repo": "CheaterCheck",
