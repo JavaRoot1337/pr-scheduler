@@ -454,7 +454,9 @@
       "sha": "d4e7de00f071e128d6df61893a26e241df98f59f",
       "msg": "clean GAMEPLAY.md",
       "due_at": "2026-12-10T22:40:33+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "1a6b5597bd9da0242b26369cd2b13404885521c4",
+      "pushed_at": "2026-12-17T22:54:15+03:00"
     },
     {
       "repo": "FTUpdate",
@@ -462,7 +464,9 @@
       "sha": "67a444b0ddb170d91a1005d90db9dc7beadc6f1f",
       "msg": "drop tracked target build artifacts",
       "due_at": "2026-12-10T22:58:20+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "577f36bd4a4e73ff3c3ef4c7cd62b441d3d6b4f1",
+      "pushed_at": "2026-12-17T22:54:15+03:00"
     },
     {
       "repo": "FunWarden-recode",
@@ -470,7 +474,9 @@
       "sha": "aaa9802212099729e0a7b09b27001508a60dcfa2",
       "msg": "replace em dashes in help output",
       "due_at": "2026-12-10T23:16:07+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "9803c7821380f0e776b728f74fa22cdf579bd49b",
+      "pushed_at": "2026-12-17T22:54:15+03:00"
     },
     {
       "repo": "javaenchant-folia-test",
