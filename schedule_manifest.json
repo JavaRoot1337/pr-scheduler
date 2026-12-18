@@ -661,7 +661,8 @@
       "sha": "603d57285b807efd0d291391631040ceac85588a",
       "msg": "remove static instance and normalize startup logs",
       "due_at": "2026-12-11T15:26:44+03:00",
-      "status": "pending"
+      "status": "error",
+      "error": "clone failed: Cloning into '/tmp/tmpeoyk7ffo/work'...\nfatal: unable to access 'https://github.com/JavaRoot1337/AngerFermaRuna.git/': Connection timed out after 300022 milliseconds"
     },
     {
       "repo": "astrums-wiki",
@@ -669,7 +670,9 @@
       "sha": "1e92afd986fda2ca8deee161bf8795f307c225be",
       "msg": "replace em dashes in komandy.md",
       "due_at": "2026-12-11T15:44:08+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "a31ffa5e0bcdbabd571124eccf2babdae5172774",
+      "pushed_at": "2026-12-19T02:21:14+03:00"
     },
     {
       "repo": "astrumweb",
@@ -677,7 +680,9 @@
       "sha": "434cf3f26ca1c41c3001dcf1b5f40bda34f4c52e",
       "msg": "replace em dashes in README.md",
       "due_at": "2026-12-11T16:01:31+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "ba4bdc2c029cc8544591b517e0e98078fca6772b",
+      "pushed_at": "2026-12-19T02:21:14+03:00"
     },
     {
       "repo": "autoacceptbot",
@@ -685,7 +690,9 @@
       "sha": "978a81cdff0422182d3e75cdb0870dc2b1ce2f3e",
       "msg": "clean members.py",
       "due_at": "2026-12-11T16:18:55+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "983d296a7c0bb7c49c4fb1161e72b6f6494ca49d",
+      "pushed_at": "2026-12-19T02:21:14+03:00"
     },
     {
       "repo": "bioproject",
