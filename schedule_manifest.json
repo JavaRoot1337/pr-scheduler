@@ -574,7 +574,9 @@
       "sha": "70a520dda8619c79256e5ecdeef3362a45acfd4d",
       "msg": "extract post teleport effects manager",
       "due_at": "2026-12-11T12:50:13+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "75b46c7658c51903d70c8423db532d6101b81a3d",
+      "pushed_at": "2026-12-18T18:29:57+03:00"
     },
     {
       "repo": "SAutoRestart",
@@ -582,7 +584,9 @@
       "sha": "ed3a1863ad79614bb3ca7a64d3cad5c90377d52f",
       "msg": "drop tracked target artifacts and iml file",
       "due_at": "2026-12-11T13:07:37+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "66319cce348c6ca5f12c15c263fde5dd8a3cce86",
+      "pushed_at": "2026-12-18T18:29:57+03:00"
     },
     {
       "repo": "seller",
@@ -590,7 +594,9 @@
       "sha": "2c8376d3e7cc672f3ca0e89d21657f2dc319a2ef",
       "msg": "remove prefix injection in command responses",
       "due_at": "2026-12-11T13:25:00+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "a8be58cf25b6b270c7cc7b6967e0675bbde68f2b",
+      "pushed_at": "2026-12-18T18:29:57+03:00"
     },
     {
       "repo": "serverprotect-private",
