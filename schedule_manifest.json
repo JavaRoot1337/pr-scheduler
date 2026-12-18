@@ -604,7 +604,9 @@
       "sha": "439c313f3066b5c0cef5a788f64c5e08035a395f",
       "msg": "remove symbol emoji from usp command output",
       "due_at": "2026-12-11T13:42:23+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "1bfdf7427f09f148882eb745799cddcb907f2b4b",
+      "pushed_at": "2026-12-18T22:58:43+03:00"
     },
     {
       "repo": "SindCheck",
@@ -612,7 +614,8 @@
       "sha": "89008ca023d2593475660ffe1122920f68273888",
       "msg": "replace printStackTrace and chatcolor with adventure",
       "due_at": "2026-12-11T13:59:47+03:00",
-      "status": "pending"
+      "status": "error",
+      "error": "push failed: fatal: unable to access 'https://github.com/JavaRoot1337/SindCheck.git/': Failed to connect to github.com port 443 after 32 ms: Could not connect to server"
     },
     {
       "repo": "snowballfight",
@@ -620,7 +623,9 @@
       "sha": "d9e6ec5d89bcf2665d0c80722c66809d1045a569",
       "msg": "drop tracked jar and test folder",
       "due_at": "2026-12-11T14:17:10+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "353ed324f3a81b6fb5a61fe0d4a6fdd8342bbe8a",
+      "pushed_at": "2026-12-18T22:58:43+03:00"
     },
     {
       "repo": "spark-web",
@@ -628,7 +633,8 @@
       "sha": "ccb5fa97e4f52c1314d672f293afe4d26aa11c8f",
       "msg": "replace em dashes in professions.json",
       "due_at": "2026-12-11T14:34:34+03:00",
-      "status": "pending"
+      "status": "error",
+      "error": "clone failed: Cloning into '/tmp/tmpi6qphppr/work'...\nfatal: unable to access 'https://github.com/JavaRoot1337/spark-web.git/': Failed to connect to github.com port 443 after 23 ms: Could not connect to server"
     },
     {
       "repo": "tg_anon_send_bot",
@@ -636,7 +642,8 @@
       "sha": "52597fc020ed889a7e6d53b3987a0eaddd1a5fe8",
       "msg": "rewrite minimal english readme",
       "due_at": "2026-12-11T14:51:57+03:00",
-      "status": "pending"
+      "status": "error",
+      "error": "push failed: fatal: unable to access 'https://github.com/JavaRoot1337/tg_anon_send_bot.git/': Failed to connect to github.com port 443 after 31 ms: Could not connect to server"
     },
     {
       "repo": "web-for-minecraft-server-smp",
@@ -644,7 +651,9 @@
       "sha": "1d289f83ec2e13adfe93768672f8758b50fc97cc",
       "msg": "replace em dashes in READMERU.md",
       "due_at": "2026-12-11T15:09:21+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "07326498bf0234db270235e6df93387f2701c2da",
+      "pushed_at": "2026-12-18T22:58:43+03:00"
     },
     {
       "repo": "AngerFermaRuna",
