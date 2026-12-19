@@ -700,7 +700,9 @@
       "sha": "92093accc7fcd296b4a2a04f336154de828eb936",
       "msg": "replace em dashes in index.html",
       "due_at": "2026-12-11T16:36:18+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "fc9400f12b96cc9a43cd440be4fde33c72f16500",
+      "pushed_at": "2026-12-19T05:25:14+03:00"
     },
     {
       "repo": "BlockEnchantedItem",
@@ -708,7 +710,9 @@
       "sha": "be21d2170ff19ba51d52abe2406305a9b29f882d",
       "msg": "remove slop and use adventure text in enchantment handler",
       "due_at": "2026-12-11T16:53:42+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "6124efeca127c14e2af4b4465fd9b22dcf3d1c3d",
+      "pushed_at": "2026-12-19T05:25:14+03:00"
     },
     {
       "repo": "chapman-red-test",
@@ -716,7 +720,9 @@
       "sha": "18cd1393c66a280a00dfbb4a6fc68e02a3c93b43",
       "msg": "replace em dashes in scene.js",
       "due_at": "2026-12-11T17:11:05+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "ac9d40060bd88ed0820ef058a6a6395b38570c67",
+      "pushed_at": "2026-12-19T05:25:14+03:00"
     },
     {
       "repo": "CheaterCheck",
