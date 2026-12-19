@@ -730,7 +730,9 @@
       "sha": "5d19175f3d7811a880393300e0b17e75eb59e85c",
       "msg": "clean comments and slop in cheatercheck",
       "due_at": "2026-12-11T17:28:29+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "a67eedefac1049a91bee772815b5f3efb2086596",
+      "pushed_at": "2026-12-19T11:15:14+03:00"
     },
     {
       "repo": "CheaterDamager",
@@ -738,7 +740,9 @@
       "sha": "cb1a082548954cb76f77ebbadc0854dd395dc7d2",
       "msg": "remove static instance and clean logs in main class",
       "due_at": "2026-12-11T17:45:52+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "60c6bd4eccf54ee41b0c4d8eb45943cafa6dde5b",
+      "pushed_at": "2026-12-19T11:15:14+03:00"
     },
     {
       "repo": "endereggrespawn",
@@ -746,7 +750,9 @@
       "sha": "d17ad0478049d921daae05bfe7c03e31e7879f39",
       "msg": "rewrite minimal english readme",
       "due_at": "2026-12-11T18:03:16+03:00",
-      "status": "pending"
+      "status": "pushed",
+      "pushed_sha": "6e2209d833af9744ac72e31a1286511c6c771ec9",
+      "pushed_at": "2026-12-19T11:15:14+03:00"
     },
     {
       "repo": "farmbotik",
